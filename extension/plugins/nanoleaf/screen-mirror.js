@@ -49,8 +49,46 @@ export const ScreenMirror =  GObject.registerClass({
     _init() {
         super._init();
         this._screenGeometry = new ScreenGeometry.ScreenGeometry();
+        this._screenGeometrySignal = this._screenGeometry.connect(
+            'changed',
+            () => this._recalculateAll().catch(
+                e => Utils.logError(`Nanoleaf screen mirror: monitor change failed: ${e}`)
+            )
+        );
         this._shooter = new Shell.Screenshot();
         this.subs = {};
+    }
+
+    /**
+     * Monitors changed (resolution, scale, layout...): recalculate
+     * the captured area and panel positions of every subscription.
+     *
+     * @method _recalculateAll
+     * @private
+     */
+    async _recalculateAll() {
+        for (const id of Object.keys(this.subs)) {
+            /* cleared meanwhile */
+            if (!this._screenGeometry) {
+                return;
+            }
+
+            const data = this.subs[id]?.['data'];
+            if (!data) {
+                continue;
+            }
+
+            const fresh = await this.precalculate(data);
+
+            /* unsubscribed or resubscribed meanwhile */
+            if (this.subs[id]?.['data'] !== data) {
+                continue;
+            }
+
+            fresh['data'] = data;
+            fresh['event-data'] = this.subs[id]['event-data'];
+            this.subs[id] = fresh;
+        }
     }
 
     async precalculate(data) {
@@ -122,7 +160,9 @@ export const ScreenMirror =  GObject.registerClass({
             delete(this.subs[id]);
         }
 
-        this.subs[id] = await this.precalculate(data);
+        const sub = await this.precalculate(data);
+        sub['data'] = data;
+        this.subs[id] = sub;
 
         if (this._runningEvent === undefined) {
             this._runningEvent = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
@@ -236,6 +276,7 @@ export const ScreenMirror =  GObject.registerClass({
         }
 
         if (this._screenGeometry) {
+            this._screenGeometry.disconnect(this._screenGeometrySignal);
             this._screenGeometry.destroy();
             this._screenGeometry = null;
         }

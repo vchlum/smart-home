@@ -42,6 +42,7 @@ import * as BridgeApi from '../philipshue-bridge/api.js';
 import * as TrackCursor from './track-cursor.js';
 import * as SyncMusic from './sync-music.js';
 import * as SyncScreen from './sync-screen.js';
+import * as ScreenGeometry from '../../screen-geometry.js';
 
 export const Plugin =  GObject.registerClass({
     GTypeName: "PhilipsHueDesktopSync",
@@ -58,6 +59,7 @@ export const Plugin =  GObject.registerClass({
         this._intensity = 0.5;
         this._firstTime = true;
         this._displays = [];
+        this._physicalSizes = {};
         this.miscStorage = this.readSettingsMiscellaneous();
     }
 
@@ -176,7 +178,83 @@ export const Plugin =  GObject.registerClass({
         );
         this._bridgeSignals.push(signal);
 
+        this._screenGeometry = new ScreenGeometry.ScreenGeometry();
+        this._screenGeometrySignal = this._screenGeometry.connect(
+            'changed',
+            () => this._refreshPhysicalSizes()
+        );
+        this._refreshPhysicalSizes();
+
         Utils.logDebug(`Philips Hue desktop sync ${this.id} ready.`);
+    }
+
+    /**
+     * Reads the physical resolution of the monitors from mutter (async)
+     * and updates the display labels.
+     *
+     * @method _refreshPhysicalSizes
+     * @private
+     */
+    async _refreshPhysicalSizes() {
+        const screenGeometry = this._screenGeometry;
+        let sizes;
+
+        try {
+            sizes = await screenGeometry.getPhysicalSizes();
+        } catch (e) {
+            Utils.logDebug(`Philips Hue desktop sync: physical monitor sizes unavailable: ${e}`);
+            return;
+        }
+
+        /* destroyed or replaced meanwhile */
+        if (screenGeometry !== this._screenGeometry) {
+            return;
+        }
+
+        this._physicalSizes = sizes;
+
+        let changed = false;
+        for (const id of this._displays) {
+            const device = this.data?.['devices']?.[id];
+            if (!device) {
+                continue;
+            }
+
+            const name = this._displayName(Number(id.split(':')[1]));
+            if (device['name'] !== name) {
+                device['name'] = name;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            this.dataReady();
+        }
+    }
+
+    /**
+     * Label of the display: index and physical resolution.
+     *
+     * @method _displayName
+     * @param {Number} i gnome-shell monitor index
+     * @return {String}
+     * @private
+     */
+    _displayName(i) {
+        let size = this._physicalSizes[i];
+
+        if (!size) {
+            /* mutter data not available (yet): logical size x scale,
+             * correct with the logical layout mode */
+            const geometry = global.display.get_monitor_geometry(i);
+            const scale = global.display.get_monitor_scale(i);
+            size = {
+                width: Math.round(geometry.width * scale),
+                height: Math.round(geometry.height * scale),
+            };
+        }
+
+        return `${this._("Display")} ${i}: ${size.width}x${size.height}`;
     }
 
     _createData() {
@@ -215,17 +293,12 @@ export const Plugin =  GObject.registerClass({
         let n_monitors = global.display.get_n_monitors();
         if (n_monitors > 1) {
             for (let i = 0; i < n_monitors; i++) {
-                let geometry = global.display.get_monitor_geometry(i);
-                let scale = global.display.get_monitor_scale(i);
-
                 let id = `sync-screen:${i}`;
                 this._displays.push(id);
-                let width = Math.round(geometry.width * scale);
-                let height = Math.round(geometry.height * scale);
 
                 this.data['devices'][id] = {
                     'type': 'device',
-                    'name': `${this._("Display")} ${i}: ${width}x${height}`,
+                    'name': this._displayName(i),
                     'section': 'static',
                     'capabilities': ['switch'],
                     'groups': ['syncdesktop-mode'],
@@ -495,6 +568,12 @@ export const Plugin =  GObject.registerClass({
         Utils.logDebug(`Philips Hue desktop sync ${this.id} clearing.`);
 
         this.disconnectBridgeSignals();
+
+        if (this._screenGeometry) {
+            this._screenGeometry.disconnect(this._screenGeometrySignal);
+            this._screenGeometry.destroy();
+            this._screenGeometry = null;
+        }
 
         if (this._onStartTimer) {
             GLib.Source.remove(this._onStartTimer);

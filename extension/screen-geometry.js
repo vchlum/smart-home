@@ -34,6 +34,7 @@
  */
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Utils from './utils.js';
 
@@ -52,6 +53,11 @@ const DisplayConfigInterface =
 </node>`;
 
 
+/* a{sv} values may stay boxed in GLib.Variant after the proxy's deepUnpack() */
+function unpackVariant(value) {
+    return value instanceof GLib.Variant ? value.recursiveUnpack() : value;
+}
+
 export const ScreenGeometry =  GObject.registerClass({
     GTypeName: "SmartHomeScreenGeometry",
     Signals: {
@@ -62,6 +68,7 @@ export const ScreenGeometry =  GObject.registerClass({
     _init() {
         super._init();
         this._monitors = {};
+        this._layoutMode = null;
         this._displayIndex = null;
         this._signal = null;
 
@@ -99,8 +106,12 @@ export const ScreenGeometry =  GObject.registerClass({
                     reject(error)
                     return;
                 }
-                
-                const [, physicalMonitors, logicalMonitors, ] = currentState;
+
+                const [, physicalMonitors, logicalMonitors, properties] = currentState;
+
+                /* start from scratch, unplugged monitors must not stay here */
+                this._monitors = {};
+                this._layoutMode = unpackVariant(properties?.['layout-mode']) ?? null;
 
                 for (const logicalMonitor of logicalMonitors) {
                     const [x, y, scale, transform, isPrimary, monitorsSpecs] = logicalMonitor;
@@ -110,6 +121,8 @@ export const ScreenGeometry =  GObject.registerClass({
                             'vendor': vendor,
                             'product': product,
                             'serial': serial,
+                            'scale': scale,
+                            'transform': transform,
                             'isCurrent': false
                         }
                     }
@@ -120,7 +133,7 @@ export const ScreenGeometry =  GObject.registerClass({
                     for (let mode of modes) {
                         const [, , , , , , opt_props] = mode;
 
-                        if (opt_props['is-current']) {
+                        if (unpackVariant(opt_props['is-current'])) {
                             if (!this._monitors[connector]) {
                                 Utils.logError(`Monitor ${connector} not found in logical monitors!`);
                                 continue;
@@ -139,43 +152,130 @@ export const ScreenGeometry =  GObject.registerClass({
             });
         });
     }
-    
+
+    /**
+     * Index of the gnome-shell monitor driven by the connector (the order of monitors
+     * in mutter's D-Bus state is not the order of gnome-shell monitor indexes).
+     *
+     * @method _monitorIndexForConnector
+     * @param {String} connector
+     * @return {Number} index or -1
+     */
+    _monitorIndexForConnector(connector) {
+        try {
+            const monitorManager = global.backend?.get_monitor_manager?.() ??
+                global.display.get_monitor_manager?.();
+            if (monitorManager?.get_monitor_for_connector) {
+                return monitorManager.get_monitor_for_connector(connector);
+            }
+        } catch (e) {
+            Utils.logDebug(`Failed to get monitor for connector ${connector}: ${e}`);
+        }
+
+        return -1;
+    }
+
+    /**
+     * Scale of the full-stage screenshot (Shell.Screenshot.screenshot_stage_to_content).
+     * With the logical layout (scaled stage views) it is painted at the largest monitor
+     * scale, with the physical layout the stage is already in physical pixels (scale 1).
+     *
+     * @method _stageScale
+     * @param {Number} nMonitors
+     * @return {Number}
+     */
+    _stageScale(nMonitors) {
+        const display = global.display;
+        let maxScale = 1;
+
+        for (let i = 0; i < nMonitors; i++) {
+            maxScale = Math.max(maxScale, display.get_monitor_scale(i));
+        }
+
+        if (maxScale === 1) {
+            return 1;
+        }
+
+        /* org.gnome.Mutter.DisplayConfig: 1 = logical, 2 = physical */
+        if (this._layoutMode === 1) {
+            return maxScale;
+        }
+
+        if (this._layoutMode === 2) {
+            Utils.logDebug(`Physical layout mode, using scale 1 for geometry detection!`);
+            return 1;
+        }
+
+        /* unknown layout mode: logical monitor scaled by its scale must fit its mode */
+        for (const connector of Object.keys(this._monitors)) {
+            const monitor = this._monitors[connector];
+            const index = this._monitorIndexForConnector(connector);
+
+            if (!monitor['currentMode'] || index < 0 || index >= nMonitors) {
+                continue;
+            }
+
+            const rect = display.get_monitor_geometry(index);
+            const scale = display.get_monitor_scale(index);
+            if (Math.floor(rect.width * scale) > monitor['currentMode']['width'] ||
+                Math.floor(rect.height * scale) > monitor['currentMode']['height']) {
+                Utils.logDebug(`Fractional scaling disabled, using scale 1 for geometry detection!`);
+                return 1;
+            }
+        }
+
+        return maxScale;
+    }
+
+    /**
+     * Physical resolution (current mode) of every gnome-shell monitor, in the monitor's
+     * current orientation.
+     *
+     * @method getPhysicalSizes
+     * @return {Object} {<monitor index>: {width, height}}
+     */
+    async getPhysicalSizes() {
+        const sizes = {};
+
+        await this.getMutterMonitors();
+
+        for (const connector of Object.keys(this._monitors)) {
+            const monitor = this._monitors[connector];
+            const index = this._monitorIndexForConnector(connector);
+
+            if (!monitor['currentMode'] || index < 0) {
+                continue;
+            }
+
+            let {width, height} = monitor['currentMode'];
+
+            /* transforms 90, 270 and their flipped variants rotate the mode */
+            if (monitor['transform'] % 2 === 1) {
+                [width, height] = [height, width];
+            }
+
+            sizes[index] = {width, height};
+        }
+
+        return sizes;
+    }
+
     async getScreenGeometry(displayIndex = null) {
         let res = [0, 0, -1, -1];
-        let maxScale = 0;
         let maxWidth = 0;
         let maxHeight = 0;
         this._displayIndex = displayIndex;
         let display = global.display;
         let nMonitors = display.get_n_monitors();
-        let scales = {};
 
-        await this.getMutterMonitors();
-        Utils.logDebug(`Detected monitors in mutter: ${JSON.stringify(this._monitors)}`);
-
-        for (let i = 0; i < nMonitors; i++) {
-            let scale = display.get_monitor_scale(i);
-            scales[i] = scale;
-            if (scale > maxScale) {
-                maxScale = scale;
-            }
+        try {
+            await this.getMutterMonitors();
+            Utils.logDebug(`Detected monitors in mutter: ${JSON.stringify(this._monitors)}, layout mode: ${this._layoutMode}`);
+        } catch (e) {
+            Utils.logError(`Failed to get monitors from mutter: ${e}`);
         }
 
-        if (Object.keys(this._monitors).length !== nMonitors) {
-            Utils.logError(`Detected monitors in mutter (${Object.keys(this._monitors).length}) does not match number of monitors in gnome-shell (${nMonitors})!`); 
-        } else {
-            for (let i = 0; i < nMonitors; i++) {
-                let rect = global.display.get_monitor_geometry(i);
-                let width = Math.floor(rect.width * scales[i]);
-                let height = Math.floor(rect.height * scales[i]);
-
-                if (width > this._monitors[Object.keys(this._monitors)[i]]['currentMode']['width'] ||
-                    height > this._monitors[Object.keys(this._monitors)[i]]['currentMode']['height']) {
-                    Utils.logDebug(`Fractional scaling disabled, using scale 1 for geometry detection!`);
-                    maxScale = 1;
-                }
-            }
-        }
+        const maxScale = this._stageScale(nMonitors);
 
         for (let i = 0; i < nMonitors; i++) {
             let rect = global.display.get_monitor_geometry(i);
@@ -184,7 +284,7 @@ export const ScreenGeometry =  GObject.registerClass({
             let width = Math.floor(rect.width * maxScale);
             let height = Math.floor(rect.height * maxScale);
 
-            Utils.logDebug(`Monitor ${i} geometry is ${rect.x},${rect.y}+${rect.width}x${rect.height}, screen ${i} geometry is ${x},${y}+${width}x${height}`);
+            Utils.logDebug(`Monitor ${i} geometry is ${rect.x},${rect.y}+${rect.width}x${rect.height} (scale ${display.get_monitor_scale(i)}), screen ${i} geometry is ${x},${y}+${width}x${height}`);
 
             if (maxWidth < x + width) {
                 maxWidth = x + width;

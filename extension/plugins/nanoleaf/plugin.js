@@ -39,6 +39,7 @@ import * as Utils from '../../utils.js';
 import * as Semaphore from '../../semaphore.js';
 import * as SmartHomePanelMenu from '../../smarthome-panelmenu.js';
 import * as ScreenMirror from './screen-mirror.js';
+import * as ScreenGeometry from '../../screen-geometry.js';
 import * as Api from './api.js';
 
 /* screen mirror UDP reconnect backoff: base delay, cap and max attempts
@@ -70,12 +71,89 @@ export const Plugin =  GObject.registerClass({
         this._notebookMode = {};
         this._offShutdown = false;
         this._displays = [];
+        this._physicalSizes = {};
         this._mirroring = {};
         this._requestedBrightness = {};
         this._rebuildDelay = 500; /* every device triggers the rebuild, coalesce it */
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
 
         this._screenMirror = new ScreenMirror.ScreenMirror();
+
+        this._screenGeometry = new ScreenGeometry.ScreenGeometry();
+        this._screenGeometrySignal = this._screenGeometry.connect(
+            'changed',
+            () => this._refreshPhysicalSizes()
+        );
+        this._refreshPhysicalSizes();
+    }
+
+    /**
+     * Reads the physical resolution of the monitors from mutter (async)
+     * and updates the display labels.
+     *
+     * @method _refreshPhysicalSizes
+     * @private
+     */
+    async _refreshPhysicalSizes() {
+        const screenGeometry = this._screenGeometry;
+        let sizes;
+
+        try {
+            sizes = await screenGeometry.getPhysicalSizes();
+        } catch (e) {
+            Utils.logDebug(`Nanoleaf: physical monitor sizes unavailable: ${e}`);
+            return;
+        }
+
+        /* destroyed or replaced meanwhile */
+        if (screenGeometry !== this._screenGeometry) {
+            return;
+        }
+
+        this._physicalSizes = sizes;
+
+        let changed = false;
+        for (const displayId of this._displays) {
+            const device = this.data?.['devices']?.[displayId];
+            if (!device) {
+                continue;
+            }
+
+            const name = this._displayName(Number(displayId.split(':')[1]));
+            if (device['name'] !== name) {
+                device['name'] = name;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            this.dataReady();
+        }
+    }
+
+    /**
+     * Label of the display: index and physical resolution.
+     *
+     * @method _displayName
+     * @param {Number} i gnome-shell monitor index
+     * @return {String}
+     * @private
+     */
+    _displayName(i) {
+        let size = this._physicalSizes[i];
+
+        if (!size) {
+            /* mutter data not available (yet): logical size x scale,
+             * correct with the logical layout mode */
+            const geometry = global.display.get_monitor_geometry(i);
+            const scale = global.display.get_monitor_scale(i);
+            size = {
+                width: Math.round(geometry.width * scale),
+                height: Math.round(geometry.height * scale),
+            };
+        }
+
+        return `${this._("Display")} ${i}: ${size.width}x${size.height}`;
     }
 
     settingRead(needsRebuild) {
@@ -181,6 +259,12 @@ export const Plugin =  GObject.registerClass({
         if (!settingsRead) {
             this._screenMirror.clear();
             this._screenMirror = null;
+
+            if (this._screenGeometry) {
+                this._screenGeometry.disconnect(this._screenGeometrySignal);
+                this._screenGeometry.destroy();
+                this._screenGeometry = null;
+            }
         }
     }
 
@@ -378,14 +462,9 @@ export const Plugin =  GObject.registerClass({
                 this._displays.push(displayId);
 
                 if (! this.data['devices'][displayId]) {
-                    let geometry = global.display.get_monitor_geometry(i);
-                    let scale = global.display.get_monitor_scale(i);
-                    let width = Math.round(geometry.width * scale);
-                    let height = Math.round(geometry.height * scale);
-
                     this.data['devices'][displayId] = {
                         'type': 'scene',
-                        'name': `${this._("Display")} ${i}: ${width}x${height}`,
+                        'name': this._displayName(i),
                         'section': 'device',
                         'capabilities': ['activate'],
                         'associated': ['_all_', id],
@@ -396,7 +475,7 @@ export const Plugin =  GObject.registerClass({
                         this.data['devices'][displayId]['associated'].push(id);
                     }
                 }
-                if (this.data['devices'][displayId]['associated'].indexOf(this._pluginSettings[id]['group'])) {
+                if (this.data['devices'][displayId]['associated'].indexOf(this._pluginSettings[id]['group']) === -1) {
                     this.data['devices'][displayId]['associated'].push(this._pluginSettings[id]['group']);
                 }
             }
