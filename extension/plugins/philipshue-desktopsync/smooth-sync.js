@@ -61,7 +61,9 @@ export const DEFAULTS = {
  *   now()               monotonic time in ms
  *   timeoutAdd(ms, cb)  like GLib.timeout_add: cb returns true to repeat; returns an id
  *   timeoutRemove(id)   like GLib.Source.remove
- *   capture()           async, resolves to [[channel, [r, g, b]], ...]
+ *   capture(isStale)    async, resolves to [[channel, [r, g, b]], ...]; isStale() turns true
+ *                       once the watchdog has given up on this capture (or the engine
+ *                       stopped), so it can skip side effects when it finally returns
  *   send(frame)         receives [[channel, r, g, b], ...]
  *   isActive()          false once the DTLS stream is gone
  *   getPreset()         intensity preset passed to smoother.step()
@@ -188,12 +190,14 @@ export class SmoothSyncEngine {
         const token = ++this._captureToken;
         const started = this._o.now();
         this._inFlightSince = started;
+        const isStale = () =>
+            !this._running || generation !== this._generation || token !== this._captureToken;
         let delay;
 
         try {
-            const colors = await this._o.capture();
+            const colors = await this._o.capture(isStale);
 
-            if (!this._running || generation !== this._generation || token !== this._captureToken) {
+            if (isStale()) {
                 return;
             }
 
@@ -212,7 +216,7 @@ export class SmoothSyncEngine {
                 this._cfg.captureIntervalMs - (this._o.now() - started)
             );
         } catch (e) {
-            if (!this._running || generation !== this._generation || token !== this._captureToken) {
+            if (isStale()) {
                 return;
             }
 

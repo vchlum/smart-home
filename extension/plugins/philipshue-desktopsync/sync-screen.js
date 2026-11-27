@@ -175,43 +175,61 @@ export const SyncSceen =  GObject.registerClass({
      * Falls back to the original per-lamp capture if the fast path keeps failing (e.g. a future
      * GNOME Shell changes Clutter.Stage.paint_to_content again).
      *
+     * Each capture gets its own stream: the engine's watchdog may start a new capture while a
+     * hung one is still pending, and both would otherwise write into the same stream. A capture
+     * that has gone stale (isStale()) leaves the bar detector and failure counter alone.
+     *
      * @method _captureColors
+     * @param {Function} isStale true once the engine has discarded this capture
      * @return {Array} [[channel, [r, g, b]], ...]
      */
-    async _captureColors() {
+    async _captureColors(isStale = () => false) {
         if (!this._useLegacyCapture) {
+            const stream = Gio.MemoryOutputStream.new_resizable();
             try {
                 const img = await FastCapture.captureDownscaled(
                     this._logicalCaptureRect(),
                     CAPTURE_WIDTH,
-                    this._fastStream ??= Gio.MemoryOutputStream.new_resizable()
+                    stream
                 );
+                if (isStale()) {
+                    return [];
+                }
                 this._fastCaptureFailures = 0;
                 return HueModel.channelColors(img, this._lamps, this._barDetector.update(img));
             } catch (e) {
+                if (isStale()) {
+                    throw e;
+                }
                 this._fastCaptureFailures++;
                 if (this._fastCaptureFailures < FAST_CAPTURE_MAX_FAILURES) {
                     throw e;
                 }
                 this._useLegacyCapture = true;
                 Utils.logError(`Hue screen sync: fast capture unavailable (${e}), using the original method`);
+            } finally {
+                stream.close(null);
             }
         }
 
-        return this._captureColorsLegacy();
+        return this._captureColorsLegacy(isStale);
     }
 
     /**
      * Original method: grab the screen and average a small spot at every lamp position.
      *
      * @method _captureColorsLegacy
+     * @param {Function} isStale true once the engine has discarded this capture
      * @return {Array} [[channel, [r, g, b]], ...]
      */
-    async _captureColorsLegacy() {
+    async _captureColorsLegacy(isStale = () => false) {
         const stream = Gio.MemoryOutputStream.new_resizable();
 
         try {
             const [content] = await this._shooter.screenshot_stage_to_content();
+            if (isStale()) {
+                return [];
+            }
             const texture = content.get_texture();
             const cursor = {texture: null, x: 0, y: 0, scale: 1};
             const scale = 1;
@@ -291,11 +309,6 @@ export const SyncSceen =  GObject.registerClass({
         if (this._engine) {
             this._engine.stop();
             this._engine = null;
-        }
-
-        if (this._fastStream) {
-            this._fastStream.close(null);
-            this._fastStream = null;
         }
 
         if (this._screenGeometry) {
