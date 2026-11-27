@@ -51,6 +51,7 @@ const CAPTURE_WIDTH = 160;          /* downscaled capture width in pixels (Downs
 const CAPTURE_INTERVAL_MS = 61;     /* official PollingInterval (~16 Hz); 60 Hz output glides between */
 const SEND_INTERVAL_MS = 17;        /* ~60 Hz, InterpolationFPS = 60 */
 const FAST_CAPTURE_MAX_FAILURES = 3;
+const FAST_CAPTURE_RETRY_US = 30 * 1000000; /* while on the original method, retry the fast one */
 
 export const SyncSceen =  GObject.registerClass({
     GTypeName: "SmartHomeSyncScreenStreamer",
@@ -64,6 +65,7 @@ export const SyncSceen =  GObject.registerClass({
         this._barDetector = new HueModel.BlackBarDetector();
         this._fastCaptureFailures = 0;
         this._useLegacyCapture = false;
+        this._legacySince = 0;
         this._id = id;
         this._channels = channels;
         this.streamingFunction = this.initSyncSceen;
@@ -90,6 +92,7 @@ export const SyncSceen =  GObject.registerClass({
         this._barDetector.reset();
         this._fastCaptureFailures = 0;
         this._useLegacyCapture = false;
+        this._legacySince = 0;
         this._lamps = [];
         for (let i in this._channels) {
             this._lamps.push({
@@ -173,7 +176,9 @@ export const SyncSceen =  GObject.registerClass({
     /**
      * Colours for every lamp from one downscaled frame (official zones + trimean + black bars).
      * Falls back to the original per-lamp capture if the fast path keeps failing (e.g. a future
-     * GNOME Shell changes Clutter.Stage.paint_to_content again).
+     * GNOME Shell changes Clutter.Stage.paint_to_content again). The fallback is not permanent:
+     * a short glitch (screen lock, monitor reconfiguration) can also fail a few captures in a
+     * row, so the fast path is retried every FAST_CAPTURE_RETRY_US and used again once it works.
      *
      * Each capture gets its own stream: the engine's watchdog may start a new capture while a
      * hung one is still pending, and both would otherwise write into the same stream. A capture
@@ -184,7 +189,11 @@ export const SyncSceen =  GObject.registerClass({
      * @return {Array} [[channel, [r, g, b]], ...]
      */
     async _captureColors(isStale = () => false) {
-        if (!this._useLegacyCapture) {
+        const nowUs = GLib.get_monotonic_time();
+        const retryFast = this._useLegacyCapture &&
+            nowUs - this._legacySince >= FAST_CAPTURE_RETRY_US;
+
+        if (!this._useLegacyCapture || retryFast) {
             const stream = Gio.MemoryOutputStream.new_resizable();
             try {
                 const img = await FastCapture.captureDownscaled(
@@ -195,18 +204,30 @@ export const SyncSceen =  GObject.registerClass({
                 if (isStale()) {
                     return [];
                 }
+                if (this._useLegacyCapture) {
+                    this._useLegacyCapture = false;
+                    this._legacySince = 0;
+                    this._barDetector.reset();   /* its history predates the fallback */
+                    Utils.logDebug('Hue screen sync: fast capture works again');
+                }
                 this._fastCaptureFailures = 0;
                 return HueModel.channelColors(img, this._lamps, this._barDetector.update(img));
             } catch (e) {
                 if (isStale()) {
                     throw e;
                 }
-                this._fastCaptureFailures++;
-                if (this._fastCaptureFailures < FAST_CAPTURE_MAX_FAILURES) {
-                    throw e;
+                if (this._useLegacyCapture) {
+                    /* retry failed: stay on the original method for another period */
+                    this._legacySince = nowUs;
+                } else {
+                    this._fastCaptureFailures++;
+                    if (this._fastCaptureFailures < FAST_CAPTURE_MAX_FAILURES) {
+                        throw e;
+                    }
+                    this._useLegacyCapture = true;
+                    this._legacySince = nowUs;
+                    Utils.logError(`Hue screen sync: fast capture failing (${e}), using the original method for now`);
                 }
-                this._useLegacyCapture = true;
-                Utils.logError(`Hue screen sync: fast capture unavailable (${e}), using the original method`);
             } finally {
                 stream.close(null);
             }
