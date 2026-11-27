@@ -33,6 +33,7 @@
  * THE SOFTWARE.
  */
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const SETTINGS_SCHEMA = "org.gnome.shell.extensions.smart-home";
@@ -128,6 +129,65 @@ export function logDebug(msg) {
     if (_debug) {
         console.log(`Smart Home [debug]: ${msg}`)
     }
+}
+
+/**
+ * Physical sizes of the monitors, indexed the way gnome-shell numbers them (the
+ * logical monitor number used by the panel menu and by 'sync-screen:<index>').
+ * Mutter's GetCurrentState lists the logical monitors in that order; GDK's monitor
+ * list does not follow it, so it can't be used for the index.
+ * Blocking D-Bus call: meant for the prefs process, not for gnome-shell.
+ *
+ * @method getShellMonitorSizes
+ * @return {Array} [{width, height}, ...] or null if mutter is not reachable
+ */
+export function getShellMonitorSizes() {
+    let state;
+    try {
+        state = Gio.DBus.session.call_sync(
+            'org.gnome.Mutter.DisplayConfig',
+            '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig',
+            'GetCurrentState',
+            null,
+            null,
+            Gio.DBusCallFlags.NONE,
+            1000,
+            null
+        ).deep_unpack();
+    } catch (e) {
+        logDebug(`Failed to get monitors from mutter: ${e}`);
+        return null;
+    }
+
+    const [, physicalMonitors, logicalMonitors] = state;
+
+    const modes = {};
+    for (const [[connector], monitorModes] of physicalMonitors) {
+        for (const mode of monitorModes) {
+            const props = mode[6];
+            if (props['is-current']?.deep_unpack()) {
+                modes[connector] = {width: mode[1], height: mode[2]};
+            }
+        }
+    }
+
+    const sizes = [];
+    for (const [, , , transform, , monitors] of logicalMonitors) {
+        const mode = modes[monitors[0]?.[0]];
+        if (!mode) {
+            return null;
+        }
+
+        let {width, height} = mode;
+        /* transforms 90, 270 and their flipped variants rotate the mode */
+        if (transform % 2 === 1) {
+            [width, height] = [height, width];
+        }
+        sizes.push({width, height});
+    }
+
+    return sizes;
 }
 
 /**

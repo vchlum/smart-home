@@ -164,6 +164,19 @@ export const SmartHomeNanoleaf = GObject.registerClass({
 
     detectDisplays() {
         let displays = [[-1, _('Screen')]];
+
+        /* index the displays the way gnome-shell (and the panel menu) does */
+        const sizes = Utils.getShellMonitorSizes();
+        if (sizes) {
+            if (sizes.length > 1) {
+                sizes.forEach(({width, height}, i) => {
+                    displays.push([i, `${_("Display")} ${i}: ${width}x${height}`]);
+                });
+            }
+            return displays;
+        }
+
+        /* fallback: GDK order (may differ from the panel menu) */
         let monitors = Gdk.Display.get_default().get_monitors();
         if (monitors.get_n_items() > 1) {
             let i = 0;
