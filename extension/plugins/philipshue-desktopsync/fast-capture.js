@@ -55,6 +55,10 @@ const ShellVersion = parseFloat(Config.PACKAGE_VERSION);
  * @return {Object} {pixels, width, height, rowstride, nChannels}
  */
 export async function captureDownscaled(rect, targetWidth, stream) {
+    if (!(rect.width > 0 && rect.height > 0)) {
+        throw new Error(`invalid capture area ${rect.width}x${rect.height}`);
+    }
+
     const scale = Math.min(1, targetWidth / rect.width);
     const area = new Mtk.Rectangle({x: rect.x, y: rect.y, width: rect.width, height: rect.height});
 

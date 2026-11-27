@@ -146,6 +146,31 @@ export const SyncSceen =  GObject.registerClass({
     }
 
     /**
+     * Area to capture for the fast path, in stage (logical) coordinates as
+     * Clutter.Stage.paint_to_content expects. getScreenGeometry() returns physical pixels
+     * (multiplied by the monitor scale) for the legacy full-stage texture, so it can't be used
+     * here on HiDPI / fractionally scaled setups. Read on every capture so monitor changes apply.
+     *
+     * @method _logicalCaptureRect
+     * @return {Object} {x, y, width, height}
+     */
+    _logicalCaptureRect() {
+        const display = global.display;
+        const index = this._displayIndex;
+
+        if (index === undefined || index === null) {
+            return {x: 0, y: 0, width: global.stage.width, height: global.stage.height};
+        }
+
+        if (index < 0 || index >= display.get_n_monitors()) {
+            throw new Error(`monitor ${index} not found`);
+        }
+
+        const rect = display.get_monitor_geometry(index);
+        return {x: rect.x, y: rect.y, width: rect.width, height: rect.height};
+    }
+
+    /**
      * Colours for every lamp from one downscaled frame (official zones + trimean + black bars).
      * Falls back to the original per-lamp capture if the fast path keeps failing (e.g. a future
      * GNOME Shell changes Clutter.Stage.paint_to_content again).
@@ -157,7 +182,7 @@ export const SyncSceen =  GObject.registerClass({
         if (!this._useLegacyCapture) {
             try {
                 const img = await FastCapture.captureDownscaled(
-                    {x: this._origX, y: this._origY, width: this._origWidth, height: this._origHeight},
+                    this._logicalCaptureRect(),
                     CAPTURE_WIDTH,
                     this._fastStream ??= Gio.MemoryOutputStream.new_resizable()
                 );
