@@ -283,11 +283,13 @@ export function trimeanRGB(img, rect, maxSamples = OFFICIAL.trimeanMaxSamples) {
  * in the middle 40..60 % band, a line is black when every sampled channel <= 9, and a bar size
  * is only trusted when it was present in every one of the last 200 frames (so content is never
  * cropped because of one dark frame; bars disappear immediately when the picture fills again).
+ * Fully black frames are skipped: they carry no information about bars.
  */
 export class BlackBarDetector {
     constructor(historySize = OFFICIAL.blackBarHistorySize) {
         this._size = historySize;
         this._hist = [];
+        this._last = null;      /* {W, H, rect} of the previous result */
     }
 
     _isBlack(img, x0, x1, y0, y1) {
@@ -314,9 +316,11 @@ export class BlackBarDetector {
         while (left < W / 2 - 1 && this._isBlack(img, left, left + 1, cy0, cy1)) left++;
         while (right < W / 2 - 1 && this._isBlack(img, W - 1 - right, W - right, cy0, cy1)) right++;
 
-        /* a fully black frame says nothing about bars */
+        /* a fully black frame (fade to black, dark title card) says nothing about bars: keep it
+         * out of the history, otherwise its zeros would cancel the cropping for 200 frames */
         if (top >= H / 2 - 1 || left >= W / 2 - 1) {
-            top = bottom = left = right = 0;
+            const last = this._last;
+            return last && last.W === W && last.H === H ? last.rect.slice() : [0, W, 0, H];
         }
 
         this._hist.push([top, bottom, left, right]);
@@ -331,14 +335,16 @@ export class BlackBarDetector {
             }
         }
         /* only crop once the history is full: a bar must be stable before it is trusted */
-        if (this._hist.length < this._size) {
-            return [0, W, 0, H];
-        }
-        return [min[2], W - min[3], min[0], H - min[1]];
+        const rect = this._hist.length < this._size
+            ? [0, W, 0, H]
+            : [min[2], W - min[3], min[0], H - min[1]];
+        this._last = {W, H, rect};
+        return rect.slice();
     }
 
     reset() {
         this._hist = [];
+        this._last = null;
     }
 }
 
