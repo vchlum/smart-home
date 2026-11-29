@@ -582,7 +582,8 @@ export const Plugin =  GObject.registerClass({
 
         if (this._onStartTimer) {
             GLib.Source.remove(this._onStartTimer);
-        };
+            this._onStartTimer = null;
+        }
 
         if (this.streamer) {
             this.streamer.destroy();

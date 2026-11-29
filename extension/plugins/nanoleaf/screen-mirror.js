@@ -269,7 +269,7 @@ export const ScreenMirror =  GObject.registerClass({
         return data;
     }
 
-    clear() {
+    destroy() {
         if (this._runningEvent !== undefined) {
             GLib.Source.remove(this._runningEvent);
             this._runningEvent = undefined;

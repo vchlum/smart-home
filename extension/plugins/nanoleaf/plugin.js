@@ -242,7 +242,8 @@ export const Plugin =  GObject.registerClass({
 
         if (this._onStartTimer) {
             GLib.Source.remove(this._onStartTimer);
-        };
+            this._onStartTimer = null;
+        }
 
         if (!settingsRead) {
             this._semaphore.clear();
@@ -257,19 +258,18 @@ export const Plugin =  GObject.registerClass({
         }
 
         if (!settingsRead) {
-            this._screenMirror.clear();
+            this._screenMirror.destroy();
             this._screenMirror = null;
-
-            if (this._screenGeometry) {
-                this._screenGeometry.disconnect(this._screenGeometrySignal);
-                this._screenGeometry.destroy();
-                this._screenGeometry = null;
-            }
         }
     }
 
     destroy() {
         this.clearInstance();
+        if (this._screenGeometry) {
+            this._screenGeometry.disconnect(this._screenGeometrySignal);
+            this._screenGeometry.destroy();
+            this._screenGeometry = null;
+        }
         super.destroy();
     }
 
