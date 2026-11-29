@@ -60,6 +60,23 @@
                               </object>
                             </child>
 
+                            <child>
+                              <object class="AdwComboRow" id="comboDarkFade">
+                                <property name="title" translatable="yes">Fade to dark</property>
+                                <property name="subtitle" translatable="yes">How fast the lights follow the screen into dark scenes (screen sync)</property>
+                                <property name="model">
+                                  <object class="GtkStringList">
+                                    <items>
+                                      <item translatable="yes" comments="dark-fade off">Follow intensity</item>
+                                      <item translatable="yes" comments="dark-fade dark">Smooth in dark scenes</item>
+                                      <item translatable="yes" comments="dark-fade slow">Slow</item>
+                                    </items>
+                                  </object>
+                                </property>
+                                <signal name="notify::selected-item" handler="_darkFadeSelected" swapped="no"/>
+                              </object>
+                            </child>
+
                           </object>
                         </child>
 

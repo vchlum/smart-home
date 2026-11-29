@@ -42,6 +42,7 @@ import * as BridgeApi from '../philipshue-bridge/api.js';
 import * as TrackCursor from './track-cursor.js';
 import * as SyncMusic from './sync-music.js';
 import * as SyncScreen from './sync-screen.js';
+import * as HueModel from './huesync-model.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 
 export const Plugin =  GObject.registerClass({
@@ -52,6 +53,7 @@ export const Plugin =  GObject.registerClass({
         this.id = id;
         this._connectionTimeout = Utils.PHILIPSHUEBRIDGE_DEFAULT_TIMEOUT;
         this._notebookMode = false;
+        this._darkFade = HueModel.DARK_FADE_DEFAULT;
         this._bridgeSignals = [];
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
 
@@ -83,6 +85,9 @@ export const Plugin =  GObject.registerClass({
         if (this._pluginSettings[this.id]['notebook-mode'] !== undefined) {
             this._notebookMode = this._pluginSettings[this.id]['notebook-mode'] === 'true';
         }
+
+        this._darkFade = this._pluginSettings[this.id]['dark-fade'] ?? HueModel.DARK_FADE_DEFAULT;
+        this.streamer?.setDarkFade?.(this._darkFade);
 
         /* the related Philips Hue bridge (same bridge ID) may have changed
          * its IP address - apply it to the running connection too */
@@ -615,6 +620,7 @@ export const Plugin =  GObject.registerClass({
                     this._entertainments[this._currentAreaId]['channels'],
                     this._streamParameter
                 );
+                this.streamer.setDarkFade(this._darkFade);
                 break;
             case 'sync-music':
                 this.streamer = new SyncMusic.SyncMusic(

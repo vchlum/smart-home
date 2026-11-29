@@ -422,3 +422,17 @@ msgstr ""
 msgid "Room"
 msgstr ""
 
+msgid "Fade to dark"
+msgstr ""
+
+msgid "How fast the lights follow the screen into dark scenes (screen sync)"
+msgstr ""
+
+msgid "Follow intensity"
+msgstr ""
+
+msgid "Smooth in dark scenes"
+msgstr ""
+
+msgid "Slow"
+msgstr ""

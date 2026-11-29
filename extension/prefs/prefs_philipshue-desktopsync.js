@@ -42,6 +42,7 @@ import * as Utils from '../utils.js';
 
 import * as SmartHomeDeviceLight from './prefs_device_light.js';
 import * as PhilipsHueBridgeApi from '../plugins/philipshue-bridge/api.js';
+import * as HueModel from '../plugins/philipshue-desktopsync/huesync-model.js';
 
 
 /**
@@ -60,6 +61,7 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
         'statusPage',
         'hideUnavailable',
         'comboIndicatorPosition',
+        'comboDarkFade',
         'devicesOnLogin',
         'comboSyncMode',
         'syncList',
@@ -165,6 +167,9 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
         }
         this._comboIndicatorPosition.selected = indicatorPosition;
 
+        const darkFade = this._pluginSettings[this._id]['dark-fade'] ?? HueModel.DARK_FADE_DEFAULT;
+        this._comboDarkFade.selected = Math.max(0, HueModel.DARK_FADE_MODES.indexOf(darkFade));
+
         let autoStartMode = 0;
         if (this._onLoginSettings['autostart-mode'] !== undefined) {
             let syncMode = this._onLoginSettings['autostart-mode'].split(':');
@@ -222,6 +227,15 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
 
     _indicatorPositionSelected(object) {
         this._pluginSettings[this._id]['indicator-position'] = String(object.selected);
+        this._writeDevicesSettings();
+    }
+
+    _darkFadeSelected(object) {
+        const mode = HueModel.DARK_FADE_MODES[object.selected] ?? HueModel.DARK_FADE_DEFAULT;
+        if (this._pluginSettings[this._id]['dark-fade'] === mode) {
+            return;
+        }
+        this._pluginSettings[this._id]['dark-fade'] = mode;
         this._writeDevicesSettings();
     }
 

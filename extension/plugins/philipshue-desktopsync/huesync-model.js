@@ -53,6 +53,10 @@ export const PRESETS = [
     { name: 'Intense', alphaL: 0.5, alphaAB: 0.5, compareThreshold: 0 },
 ];
 
+/* "Fade to dark" (see LabSmoother.setDarkFade); index order = prefs combo order */
+export const DARK_FADE_MODES = ['off', 'dark', 'slow'];
+export const DARK_FADE_DEFAULT = 'dark';
+
 export const OFFICIAL = {
     interpolationFps: 60,           /* Core.InterpolationFPS */
     pollingIntervalMs: 61,          /* App.PollingInterval [61, 31, 16]: the alphas' time base
@@ -368,7 +372,8 @@ function lerp(a, b, t) {
  *     by the preset alphas, scaled to the time since the previous capture with the official
  *     61 ms PollingInterval as the unit (so a slower or faster capture gives the same speed):
  *      - lightness (L) and colour (a, b) use different alphas,
- *      - in dark scenes (target L < 25) both slow down to the DarkSmoothing floor..ceiling,
+ *      - in dark scenes (target L < 25) both slow down to the DarkSmoothing floor..ceiling
+ *        (when exactly is configurable, see setDarkFade()),
  *      - a new capture is ignored while it is closer than ColorsCompareTreshold (dE),
  *      - nearly grey colours lose their tint (chroma 3..20), black below L 1;
  *  2. interpolation, every output frame (step(), InterpolationFPS 60): the lamp glides linearly
@@ -384,6 +389,20 @@ export class LabSmoother {
         this._lastCommit = -1;
         this._segStart = 0;
         this._period = this._cfg.pollingIntervalMs;     /* measured capture period (smoothed) */
+        this._darkFade = DARK_FADE_DEFAULT;
+    }
+
+    /**
+     * How the DarkSmoothing alphas apply (prefs "Fade to dark"):
+     *   'off'  - never: dark scenes follow the intensity preset,
+     *   'dark' - only while both the target and the lamp are dark: a cut to black falls at the
+     *            preset speed and only the dim end is calmed (noise / flicker near black),
+     *   'slow' - whenever the target is dark: every fade to dark is very slow (~30 s to black).
+     *
+     * @param {String} mode one of DARK_FADE_MODES
+     */
+    setDarkFade(mode) {
+        this._darkFade = DARK_FADE_MODES.includes(mode) ? mode : DARK_FADE_DEFAULT;
     }
 
     _shape(rgb) {
@@ -423,7 +442,9 @@ export class LabSmoother {
 
         for (const s of this._channels.values()) {
             let aL = p.alphaL, aAB = p.alphaAB;
-            if (s.target[0] < c.darknessThreshold) {
+            const dark = this._darkFade !== 'off' && s.target[0] < c.darknessThreshold &&
+                (this._darkFade === 'slow' || s.smoothed[0] < c.darknessThreshold);
+            if (dark) {
                 const t = Math.max(0, s.target[0]) / c.darknessThreshold;
                 aL = Math.min(aL, lerp(c.darkAlphaLFloor, c.darkAlphaLCeiling, t));
                 aAB = Math.min(aAB, lerp(c.darkAlphaABFloor, c.darkAlphaABCeiling, t));

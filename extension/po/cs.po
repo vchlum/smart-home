@@ -429,3 +429,18 @@ msgstr "Zóna"
 
 msgid "Room"
 msgstr "Místnost"
+
+msgid "Fade to dark"
+msgstr "Stmívání"
+
+msgid "How fast the lights follow the screen into dark scenes (screen sync)"
+msgstr "Jak rychle světla následují obrazovku do tmavých scén (synchronizace obrazovky)"
+
+msgid "Follow intensity"
+msgstr "Podle intenzity"
+
+msgid "Smooth in dark scenes"
+msgstr "Plynule v tmavých scénách"
+
+msgid "Slow"
+msgstr "Pomalu"

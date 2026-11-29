@@ -71,6 +71,21 @@ export const SyncSceen =  GObject.registerClass({
         this.streamingFunction = this.initSyncSceen;
         this._displayIndex = displayIndex;
         this._screenGeometry = new ScreenGeometry.ScreenGeometry();
+        this._darkFade = HueModel.DARK_FADE_DEFAULT;
+        this._smoother = null;
+    }
+
+    /**
+     * "Fade to dark" from prefs; applies immediately to a running sync.
+     *
+     * @method setDarkFade
+     * @param {String} mode one of HueModel.DARK_FADE_MODES
+     */
+    setDarkFade(mode) {
+        this._darkFade = mode;
+        if (this._smoother) {
+            this._smoother.setDarkFade(mode);
+        }
     }
 
     async initSyncSceen() {
@@ -101,6 +116,9 @@ export const SyncSceen =  GObject.registerClass({
             });
         }
 
+        this._smoother = new HueModel.LabSmoother();
+        this._smoother.setDarkFade(this._darkFade);
+
         /* The panel slider ("Intensity") blends the official Hue Sync intensity presets; they sit
          * in the middle of the slider's icon steps (Subtle 0.125, Moderate 0.375, High 0.625,
          * Intense 0.875) and the far left is extra gradual. */
@@ -112,12 +130,12 @@ export const SyncSceen =  GObject.registerClass({
                 () => cb() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE
             ),
             timeoutRemove: (id) => GLib.Source.remove(id),
-            capture: () => this._captureColors(),
+            capture: (isStale) => this._captureColors(isStale),
             send: (frame) => this._sendFrame(frame),
             isActive: () => this._streaming,
             getPreset: () => HueModel.presetFromSlider(this.sliderValue),
             onError: (e) => Utils.logError(`Hue screen sync: ${e}`),
-            smoother: new HueModel.LabSmoother(),
+            smoother: this._smoother,
             config: {sendIntervalMs: SEND_INTERVAL_MS, captureIntervalMs: CAPTURE_INTERVAL_MS},
         });
         this._engine.start();
