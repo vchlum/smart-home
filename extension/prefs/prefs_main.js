@@ -1571,6 +1571,7 @@ export const PreferencesMain = GObject.registerClass({
             website: "https://github.com/vchlum/smart-home",
             issue_url: "https://github.com/vchlum/smart-home/issues",
             developers: ["Václav Chlumský <chlumskyvaclav@gmail.com>",
+"Dhiego Silva https://github.com/dhiegosilva",
 "Swapnil Devesh https://github.com/sidevesh",
 "Anna Simmons https://github.com/LinuxSBC"
 ],
