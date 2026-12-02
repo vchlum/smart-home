@@ -1,3 +1,10 @@
+## Version 33
+ * Philips Hue smooth sync screen (thx dhiegosilva)
+ * Nanoleaf smooth sync screen (thx dhiegosilva)
+ * improved black border detection while syncing (thx dhiegosilva)
+ * hide specific Philips Hue zones or rooms
+ * fix scaled multimonitor setup in screen sync
+ * fix dispalys indexing
 ## Version 32
  * sort scenes alphabetically
  * panel icon: Use a symbolic icon that follows the panel text color
