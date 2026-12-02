@@ -22,6 +22,7 @@ FILES_PACKAGE = \
 		smarthome-panelmenu.js \
 		screenshot.js \
 		screen-geometry.js \
+		screen-sync \
 		colorpicker.js \
 		avahi.js \
 		prefs.js \

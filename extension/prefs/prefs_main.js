@@ -47,6 +47,8 @@ import * as PhilipsHueSyncboxApi from '../plugins/philipshue-syncbox/api.js';
 import * as NanoleafApi from '../plugins/nanoleaf/api.js';
 import * as IkeaDirigeraApi from '../plugins/ikea-dirigera/api.js';
 import * as ShellyApi from '../plugins/shelly/api.js';
+import * as HueModel from '../screen-sync/huesync-model.js';
+import * as NanoleafModel from '../screen-sync/nanoleaf-model.js';
 import { isAvahiBrowseInstalled } from '../avahi.js';
 
 export const PreferencesMain = GObject.registerClass({
@@ -72,6 +74,9 @@ export const PreferencesMain = GObject.registerClass({
         "philipsHueSyncboxRows",
         "hideUnavailableNanoleaf",
         "comboIndicatorPositionNanoleaf",
+        "comboDarkFadeNanoleaf",
+        "scaleIntensityNanoleaf",
+        "comboMirrorRateNanoleaf",
         "mergeUniversalNanoleaf",
         "hideUnavailableShelly",
         "showPowerConsumptionShelly",
@@ -238,6 +243,7 @@ export const PreferencesMain = GObject.registerClass({
         let nanoleafSettings = this._settingsLoaded[Utils.SETTINGS_NANOLEAF];
         let nanoleafhideUnavailable = Utils.ALL_DEFAULT_HIDE_UNAVAILABLE;
         let nanoleafIndicatorPosition = 1;
+        const nanoleafDarkFade = nanoleafSettings['_general_']?.['dark-fade'] ?? HueModel.DARK_FADE_DEFAULT;
         if (nanoleafSettings['_general_']) {
             if (nanoleafSettings['_general_']['hide-unavailable'] !== undefined) {
                 nanoleafhideUnavailable = nanoleafSettings['_general_']['hide-unavailable'] === 'true';
@@ -248,6 +254,16 @@ export const PreferencesMain = GObject.registerClass({
         }
         this._hideUnavailableNanoleaf.active = nanoleafhideUnavailable;
         this._comboIndicatorPositionNanoleaf.selected = nanoleafIndicatorPosition;
+        this._comboDarkFadeNanoleaf.selected = Math.max(0, HueModel.DARK_FADE_MODES.indexOf(nanoleafDarkFade));
+        if (this._intensityNanoleafTimer === undefined) {
+            /* don't overwrite the slider while a drag is waiting to be saved */
+            this._scaleIntensityNanoleaf.set_value(
+                NanoleafModel.intensityFromSetting(nanoleafSettings['_general_']?.['intensity'])
+            );
+        }
+        this._comboMirrorRateNanoleaf.selected = NanoleafModel.MIRROR_RATES_HZ.indexOf(
+            NanoleafModel.mirrorRateFromSetting(nanoleafSettings['_general_']?.['mirror-rate'])
+        );
         if (Object.keys(universalPluginSettings).includes(Utils.SETTINGS_NANOLEAF)) {
             this._mergeUniversalNanoleaf.active = true;
         } else {
@@ -353,6 +369,68 @@ export const PreferencesMain = GObject.registerClass({
                 pluginSettings
             )
         );
+    }
+
+    /**
+     * Write one Nanoleaf general setting (skipped when unchanged).
+     *
+     * @method _writeNanoleafGeneral
+     * @param {String} key
+     * @param {String} value
+     */
+    _writeNanoleafGeneral(key, value) {
+        let pluginSettings = this._settings.get_value(
+            Utils.SETTINGS_NANOLEAF
+        ).deep_unpack();
+
+        if (! pluginSettings['_general_']) {
+            pluginSettings['_general_'] = {};
+        }
+
+        if (pluginSettings['_general_'][key] === value) {
+            return;
+        }
+
+        pluginSettings['_general_'][key] = value;
+
+        this._settings.set_value(
+            Utils.SETTINGS_NANOLEAF,
+            new GLib.Variant(
+                Utils.SETTINGS_PLUGIN_TYPE,
+                pluginSettings
+            )
+        );
+    }
+
+    _darkFadeNanoleafSelected(object) {
+        const mode = HueModel.DARK_FADE_MODES[object.selected] ?? HueModel.DARK_FADE_DEFAULT;
+        this._writeNanoleafGeneral('dark-fade', mode);
+    }
+
+    _intensityNanoleafChanged(object) {
+        const value = object.get_value();
+
+        /* save once the slider rests, not on every step of a drag */
+        if (this._intensityNanoleafTimer !== undefined) {
+            GLib.Source.remove(this._intensityNanoleafTimer);
+        }
+        this._intensityNanoleafTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._intensityNanoleafTimer = undefined;
+
+            /* setting the slider from the stored value (or the default) is no change */
+            const stored = this._settings.get_value(Utils.SETTINGS_NANOLEAF).deep_unpack();
+            if (Math.abs(NanoleafModel.intensityFromSetting(stored['_general_']?.['intensity']) - value) < 0.0005) {
+                return GLib.SOURCE_REMOVE;
+            }
+
+            this._writeNanoleafGeneral('intensity', value.toFixed(3));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _mirrorRateNanoleafSelected(object) {
+        const rate = NanoleafModel.MIRROR_RATES_HZ[object.selected] ?? NanoleafModel.MIRROR_RATE_DEFAULT;
+        this._writeNanoleafGeneral('mirror-rate', String(rate));
     }
 
     _mergeUniversalNanoleafSwitched(object) {

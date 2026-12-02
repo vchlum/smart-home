@@ -39,6 +39,8 @@ import * as Utils from '../../utils.js';
 import * as Semaphore from '../../semaphore.js';
 import * as SmartHomePanelMenu from '../../smarthome-panelmenu.js';
 import * as ScreenMirror from './screen-mirror.js';
+import * as HueModel from '../../screen-sync/huesync-model.js';
+import * as NanoleafModel from '../../screen-sync/nanoleaf-model.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 import * as Api from './api.js';
 
@@ -47,6 +49,10 @@ import * as Api from './api.js';
 const MIRROR_RETRY_BASE_MS = 1000;
 const MIRROR_RETRY_MAX_MS = 30000;
 const MIRROR_MAX_RETRIES = 8;
+
+/* general settings applied to a running screen mirror: changing only these must not rebuild
+   the plugin, the rebuild stops mirroring and turns the panels off */
+const MIRROR_LIVE_SETTINGS = ['dark-fade', 'intensity', 'mirror-rate'];
 
 /**
  * Nanoleaf class for controlling Nanoleaf devices.
@@ -73,11 +79,13 @@ export const Plugin =  GObject.registerClass({
         this._displays = [];
         this._physicalSizes = {};
         this._mirroring = {};
+        this._mirrorSettings = {};
         this._requestedBrightness = {};
         this._rebuildDelay = 500; /* every device triggers the rebuild, coalesce it */
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
 
         this._screenMirror = new ScreenMirror.ScreenMirror();
+        this._applyMirrorSettings();
 
         this._screenGeometry = new ScreenGeometry.ScreenGeometry();
         this._screenGeometrySignal = this._screenGeometry.connect(
@@ -157,6 +165,21 @@ export const Plugin =  GObject.registerClass({
     }
 
     settingRead(needsRebuild) {
+        const general = Object.assign({}, this._pluginSettings['_general_']);
+        const mirrorSettings = {};
+        for (const key of MIRROR_LIVE_SETTINGS) {
+            mirrorSettings[key] = general[key];
+            delete(general[key]);
+        }
+        const otherSettings = JSON.stringify(Object.assign({}, this._pluginSettings, {'_general_': general}));
+        if (needsRebuild && otherSettings === this._otherSettings &&
+            JSON.stringify(mirrorSettings) !== JSON.stringify(this._mirrorSettings)) {
+            needsRebuild = false;
+        }
+        this._otherSettings = otherSettings;
+        this._mirrorSettings = mirrorSettings;
+        this._applyMirrorSettings();
+
         this._connectionTimeout = {};
         for (let id in this._pluginSettings) {
             if (id === '_general_') {
@@ -191,6 +214,23 @@ export const Plugin =  GObject.registerClass({
         }
 
         return needsRebuild;
+    }
+
+    /**
+     * Pass the screen mirror settings (Nanoleaf general settings) to the mirror.
+     *
+     * @method _applyMirrorSettings
+     * @private
+     */
+    _applyMirrorSettings() {
+        if (!this._screenMirror) {
+            return;
+        }
+
+        const s = this._mirrorSettings;
+        this._screenMirror.setDarkFade(s['dark-fade'] ?? HueModel.DARK_FADE_DEFAULT);
+        this._screenMirror.setIntensity(NanoleafModel.intensityFromSetting(s['intensity']));
+        this._screenMirror.setRate(NanoleafModel.mirrorRateFromSetting(s['mirror-rate']));
     }
 
     preparePlugin(settingsRead = false) {
@@ -963,8 +1003,8 @@ export const Plugin =  GObject.registerClass({
 
         signal = this._screenMirror.connect(
             'event',
-            () => {
-                if (! this._screenMirror.subs[id]) {
+            (object, subId) => {
+                if (subId !== id || ! this._screenMirror.subs[id]) {
                     return;
                 }
                 this.sendMirrorMsg(id, this._screenMirror.subs[id]['event-data']);

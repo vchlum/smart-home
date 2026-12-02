@@ -42,7 +42,7 @@ import * as Utils from '../utils.js';
 
 import * as SmartHomeDeviceLight from './prefs_device_light.js';
 import * as PhilipsHueBridgeApi from '../plugins/philipshue-bridge/api.js';
-import * as HueModel from '../plugins/philipshue-desktopsync/huesync-model.js';
+import * as HueModel from '../screen-sync/huesync-model.js';
 
 
 /**

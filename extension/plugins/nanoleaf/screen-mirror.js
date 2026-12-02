@@ -35,15 +35,33 @@
 
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
-import Shell from 'gi://Shell';
-import Gio from 'gi://Gio';
 import * as Utils from '../../utils.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
+import * as SmoothSync from '../../screen-sync/smooth-sync.js';
+import * as HueModel from '../../screen-sync/huesync-model.js';
+import * as FastCapture from '../../screen-sync/fast-capture.js';
+import * as NanoleafModel from '../../screen-sync/nanoleaf-model.js';
+
+/* Same engine as the Philips Hue screen sync: one downscaled frame ~16x/s, colour per panel =
+ * trimean of its screen zone (black bars removed), eased in CIELAB ("Intensity" and "Fade to
+ * dark" from prefs). The panels get a frame at the "Refresh rate" from prefs and fade to it over
+ * TRANS_TIME themselves, so they glide between the frames. */
+const CAPTURE_WIDTH = 160;
+const CAPTURE_INTERVAL_MS = 61;
+/* in 100 ms, the shortest panel fade: at 10 Hz it ends as the next frame arrives, at higher
+ * rates every frame retargets a fade still in progress */
+const TRANS_TIME = 1;
+
+function sendIntervalMs(rateHz) {
+    return Math.round(1000 / rateHz);
+}
 
 export const ScreenMirror =  GObject.registerClass({
     GTypeName: "SmartHomeScreenMirror",
     Signals: {
-        'event': {},
+        'event': {
+            param_types: [GObject.TYPE_STRING]  /* device id; data in subs[id]['event-data'] */
+        },
     }
 }, class ScreenMirror extends GObject.Object {
     _init() {
@@ -55,13 +73,15 @@ export const ScreenMirror =  GObject.registerClass({
                 e => Utils.logError(`Nanoleaf screen mirror: monitor change failed: ${e}`)
             )
         );
-        this._shooter = new Shell.Screenshot();
         this.subs = {};
+        this._darkFade = HueModel.DARK_FADE_DEFAULT;
+        this._preset = HueModel.presetFromSlider(NanoleafModel.INTENSITY_DEFAULT);
+        this._rate = NanoleafModel.MIRROR_RATE_DEFAULT;
     }
 
     /**
-     * Monitors changed (resolution, scale, layout...): recalculate
-     * the captured area and panel positions of every subscription.
+     * Monitors changed (resolution, scale, layout...): the fast capture reads the logical
+     * monitor area on every capture, only the physical area of the original method is cached.
      *
      * @method _recalculateAll
      * @private
@@ -73,207 +93,167 @@ export const ScreenMirror =  GObject.registerClass({
                 return;
             }
 
-            const data = this.subs[id]?.['data'];
-            if (!data) {
-                continue;
-            }
-
-            const fresh = await this.precalculate(data);
+            const sub = this.subs[id];
+            const geometry = await this._screenGeometry.getScreenGeometry(sub['data']['display']);
 
             /* unsubscribed or resubscribed meanwhile */
-            if (this.subs[id]?.['data'] !== data) {
+            if (this.subs[id] !== sub) {
                 continue;
             }
 
-            fresh['data'] = data;
-            fresh['event-data'] = this.subs[id]['event-data'];
-            this.subs[id] = fresh;
+            sub['geometry-original'] = geometry;
+            sub['legacy'].reset();
+            sub['bars'].reset();
         }
     }
 
-    async precalculate(data) {
-        let ret = {
-            'panels': [],
-            'panels-screen': [],
-            'counter': 0
-        };
-
-        ret['geometry-original'] = await this._screenGeometry.getScreenGeometry(data['display']);
-        ret['geometry'] = [
-            ret['geometry-original'][0],
-            ret['geometry-original'][1],
-            ret['geometry-original'][2],
-            ret['geometry-original'][3],
-        ];
-
-        let orientation = Math.PI * (data['panelLayout']['globalOrientation']['value']/180);
-        let maxX = -9999999999;
-        let minX = 9999999999;
-        let maxY = -9999999999;
-        let minY = 9999999999;
-        for (let panel of data['panelLayout']['layout']['positionData']) {
-            let x = panel['x'];
-            let y = panel['y'];
-
-            //rotate it clockwise by orientation:
-            let rx = Math.round(x * Math.cos(orientation) + y * Math.sin(orientation));
-            let ry = Math.round(- x * Math.sin(orientation) + y * Math.cos(orientation));
-            ret['panels'].push(
-                {
-                    'panelId': panel['panelId'],
-                    'x': rx,
-                    'y': ry
-                }
-            );
-            if (rx > maxX) { maxX = rx; }
-            if (rx < minX) { minX = rx; }
-            if (ry > maxY) { maxY = ry; }
-            if (ry < minY) { minY = ry; }
+    /**
+     * "Fade to dark" from prefs (Nanoleaf general settings); applies immediately to every
+     * running mirror.
+     *
+     * @method setDarkFade
+     * @param {String} mode one of HueModel.DARK_FADE_MODES
+     */
+    setDarkFade(mode) {
+        this._darkFade = mode;
+        for (const id in this.subs) {
+            this.subs[id]['smoother'].setDarkFade(mode);
         }
-        ret['borders'] = {
-            'maxX': maxX,
-            'minX': minX,
-            'maxY': maxY,
-            'minY': minY,
-            'width': maxX - minX,
-            'height': maxY - minY,
-        }
-
-        for (let panel of ret['panels']) {
-            let procX = (panel['x'] - ret['borders']['minX']) / ret['borders']['width'];
-            let procY = 1 - (panel['y'] - ret['borders']['minY']) / ret['borders']['height'];
-
-            ret['panels-screen'].push(
-                {
-                    'panelId': panel['panelId'],
-                    'x': Math.round(procX * ret['geometry'][2]),
-                    'y': Math.round(procY * ret['geometry'][3])
-                }
-            );
-        }
-
-        return ret;
     }
 
+    /**
+     * "Intensity" from prefs; applies immediately (read on every frame).
+     *
+     * @method setIntensity
+     * @param {Number} value 0..1, see HueModel.presetFromSlider()
+     */
+    setIntensity(value) {
+        this._preset = HueModel.presetFromSlider(value);
+    }
+
+    /**
+     * "Refresh rate" from prefs; running mirrors restart with it.
+     *
+     * @method setRate
+     * @param {Number} rateHz one of NanoleafModel.MIRROR_RATES_HZ
+     */
+    setRate(rateHz) {
+        this._rate = rateHz;
+        for (const id in this.subs) {
+            this.subs[id]['engine'].setSendInterval(sendIntervalMs(rateHz));
+        }
+    }
+
+    /**
+     * Start mirroring the screen to a device (restarts it if already running).
+     *
+     * @method subscribe
+     * @param {String} id device id
+     * @param {Object} data {panelLayout, display}
+     */
     async subscribe(id, data) {
-        if (Object.keys(this.subs).includes(id)) {
-            delete(this.subs[id]);
-        }
+        this.unsubscribe(id);
 
-        const sub = await this.precalculate(data);
-        sub['data'] = data;
+        const token = {};
+        this._pending = this._pending ?? {};
+        this._pending[id] = token;
+
+        const geometry = await this._screenGeometry.getScreenGeometry(data['display']);
+
+        /* unsubscribed, resubscribed or destroyed meanwhile */
+        if (this._pending?.[id] !== token || !this._screenGeometry) {
+            return;
+        }
+        delete(this._pending[id]);
+
+        const sub = {
+            'data': data,
+            'geometry-original': geometry,
+            'zones': NanoleafModel.panelZones(data['panelLayout']),
+            'bars': new HueModel.BlackBarDetector(),
+            'legacy': new FastCapture.LegacySpotCapture(),
+            'smoother': new HueModel.LabSmoother(),
+            'event-data': null,
+        };
+        sub['smoother'].setDarkFade(this._darkFade);
+
+        sub['capture'] = new FastCapture.CaptureFallback({
+            name: 'Nanoleaf screen mirror',
+            rect: () => FastCapture.logicalMonitorRect(data['display']),
+            width: CAPTURE_WIDTH,
+            process: (img) => NanoleafModel.panelColors(img, sub['zones'], sub['bars'].update(img)),
+            legacy: (isStale) => sub['legacy'].capture(
+                sub['geometry-original'],
+                (w, h) => NanoleafModel.panelSpots(sub['zones'], w, h),
+                isStale
+            ),
+            onFastRestored: () => sub['bars'].reset(),   /* its history predates the fallback */
+        });
+
+        sub['engine'] = new SmoothSync.SmoothSyncEngine({
+            now: () => GLib.get_monotonic_time() / 1000,
+            timeoutAdd: (ms, cb) => GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                ms,
+                () => cb() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE
+            ),
+            timeoutRemove: (source) => GLib.Source.remove(source),
+            capture: (isStale) => sub['capture'].capture(isStale),
+            send: (frame) => this._sendFrame(id, sub, frame),
+            isActive: () => this.subs[id] === sub,
+            getPreset: () => this._preset,
+            onError: (e) => Utils.logError(`Nanoleaf screen mirror failed: ${e}`),
+            smoother: sub['smoother'],
+            config: {sendIntervalMs: sendIntervalMs(this._rate), captureIntervalMs: CAPTURE_INTERVAL_MS},
+        });
+
         this.subs[id] = sub;
-
-        if (this._runningEvent === undefined) {
-            this._runningEvent = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-                if (this._runningEvent === undefined) {
-                    return GLib.SOURCE_REMOVE;
-                }
-
-                /* a capture slower than the interval would otherwise overlap
-                   with the next one, each holding a full-screen texture */
-                if (this._invoking) {
-                    return GLib.SOURCE_CONTINUE;
-                }
-
-                this._invoking = true;
-                this._invokeEvent()
-                    .catch(e => Utils.logError(`Nanoleaf screen mirror failed: ${e}`))
-                    .finally(() => { this._invoking = false; });
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
+        sub['engine'].start();
     }
 
     unsubscribe(id) {
+        if (this._pending) {
+            delete(this._pending[id]);
+        }
+
+        const sub = this.subs[id];
+        if (!sub) {
+            return;
+        }
+
         delete(this.subs[id]);
-
-        if (Object.keys(this.subs).length === 0) {
-            if (this._runningEvent !== undefined) {
-                GLib.Source.remove(this._runningEvent);
-                this._runningEvent = undefined;
-            }
-        }
+        sub['engine'].stop();
     }
 
-    async _invokeEvent() {
-        const stream = Gio.MemoryOutputStream.new_resizable();
-        const [content] = await this._shooter.screenshot_stage_to_content();
-        const texture = content.get_texture();
-        const cursor = {texture: null, x: 0, y: 0, scale: 1};
-        const scale = 1;
+    /**
+     * One smoothed frame -> Nanoleaf external control data.
+     *
+     * @method _sendFrame
+     * @private
+     * @param {String} id device id
+     * @param {Object} sub subscription
+     * @param {Array} frame [[panelId, r, g, b], ...] 0..255 (fractional)
+     */
+    _sendFrame(id, sub, frame) {
+        const u8 = (v) => Math.min(255, Math.max(0, Math.round(v)));
 
-        for (let id in this.subs) {
-            this.subs[id]['counter']++;
-            if (this.subs[id]['counter'] > 8) {
-                this.subs[id]['counter'] = 0;
-                this.subs[id]['geometry'] = await Utils.detectBlackBorders(
-                    Shell.Screenshot,
-                    stream,
-                    texture,
-                    scale,
-                    cursor,
-                    this.subs[id]['geometry-original'][0],
-                    this.subs[id]['geometry-original'][1],
-                    this.subs[id]['geometry-original'][2],
-                    this.subs[id]['geometry-original'][3]
-                );
-            }
+        sub['event-data'] = frame.map(([panelId, r, g, b]) => ({
+            "panelId": panelId,
+            "r": u8(r),
+            "g": u8(g),
+            "b": u8(b),
+            "w": 255,
+            "transTime": TRANS_TIME
+        }));
 
-            this.subs[id]['event-data'] = await this.getSubsColors(id, stream, texture, scale, cursor);
-        }
-
-        stream.close(null);
-
-        this.emit('event');
-    }
-
-    async getSubsColors(id, stream, texture, scale, cursor) {
-        let data = [];
-
-        let geometry = this.subs[id]['geometry'];
-
-        for (let panel of this.subs[id]['panels-screen']) {
-            let [x, y, w, h] = Utils.getRectangleFromXY(
-                panel['x'],
-                panel['y'],
-                0.02,
-                0.02,
-                geometry[2],
-                geometry[3]
-            );
-
-            let color = await Utils.getRectangleColorFromScreenshot(
-                Shell.Screenshot,
-                stream,
-                texture,
-                scale,
-                cursor,
-                x, y, w, h,
-                geometry[0],
-                geometry[1]
-            );
-
-            data.push(
-                {
-                    "panelId": panel['panelId'],
-                    "r": color[0],
-                    "g": color[1],
-                    "b": color[2],
-                    "w": 255,
-                    "transTime": 10
-                }
-            );
-        }
-
-        return data;
+        this.emit('event', id);
     }
 
     destroy() {
-        if (this._runningEvent !== undefined) {
-            GLib.Source.remove(this._runningEvent);
-            this._runningEvent = undefined;
+        for (const id of Object.keys(this.subs)) {
+            this.unsubscribe(id);
         }
+        this._pending = {};
 
         if (this._screenGeometry) {
             this._screenGeometry.disconnect(this._screenGeometrySignal);

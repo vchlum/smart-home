@@ -42,7 +42,7 @@ import * as BridgeApi from '../philipshue-bridge/api.js';
 import * as TrackCursor from './track-cursor.js';
 import * as SyncMusic from './sync-music.js';
 import * as SyncScreen from './sync-screen.js';
-import * as HueModel from './huesync-model.js';
+import * as HueModel from '../../screen-sync/huesync-model.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 
 export const Plugin =  GObject.registerClass({

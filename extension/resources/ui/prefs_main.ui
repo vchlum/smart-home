@@ -319,6 +319,70 @@
                           </child>
 
                           <child>
+                            <object class="AdwComboRow" id="comboDarkFadeNanoleaf">
+                              <property name="title" translatable="yes">Fade to dark</property>
+                              <property name="subtitle" translatable="yes">How fast the lights follow the screen into dark scenes (screen sync)</property>
+                              <property name="model">
+                                <object class="GtkStringList">
+                                  <items>
+                                    <item translatable="yes" comments="dark-fade off">Follow intensity</item>
+                                    <item translatable="yes" comments="dark-fade dark">Smooth in dark scenes</item>
+                                    <item translatable="yes" comments="dark-fade slow">Slow</item>
+                                  </items>
+                                </object>
+                              </property>
+                              <signal name="notify::selected-item" handler="_darkFadeNanoleafSelected" swapped="no"/>
+                            </object>
+                          </child>
+
+                          <child>
+                            <object class="AdwActionRow">
+                              <property name="title" translatable="yes">Intensity</property>
+                              <property name="subtitle" translatable="yes">How fast the lights follow the screen (screen sync)</property>
+                              <child type="suffix">
+                                <object class="GtkScale" id="scaleIntensityNanoleaf">
+                                  <property name="hexpand">True</property>
+                                  <property name="valign">center</property>
+                                  <property name="width_request">250</property>
+                                  <property name="draw_value">False</property>
+                                  <property name="adjustment">
+                                    <object class="GtkAdjustment">
+                                      <property name="lower">0</property>
+                                      <property name="upper">1</property>
+                                      <property name="step_increment">0.01</property>
+                                      <property name="page_increment">0.125</property>
+                                    </object>
+                                  </property>
+                                  <marks>
+                                    <mark value="0.125" position="bottom" translatable="yes">Subtle</mark>
+                                    <mark value="0.375" position="bottom" translatable="yes">Moderate</mark>
+                                    <mark value="0.625" position="bottom" translatable="yes">High</mark>
+                                    <mark value="0.875" position="bottom" translatable="yes">Intense</mark>
+                                  </marks>
+                                  <signal name="value-changed" handler="_intensityNanoleafChanged" swapped="no"/>
+                                </object>
+                              </child>
+                            </object>
+                          </child>
+
+                          <child>
+                            <object class="AdwComboRow" id="comboMirrorRateNanoleaf">
+                              <property name="title" translatable="yes">Refresh rate</property>
+                              <property name="subtitle" translatable="yes">Colour updates sent to the panels per second (screen sync). Use a lower rate if the panels stutter.</property>
+                              <property name="model">
+                                <object class="GtkStringList">
+                                  <items>
+                                    <item>10 Hz</item>
+                                    <item>20 Hz</item>
+                                    <item>30 Hz</item>
+                                  </items>
+                                </object>
+                              </property>
+                              <signal name="notify::selected-item" handler="_mirrorRateNanoleafSelected" swapped="no"/>
+                            </object>
+                          </child>
+
+                          <child>
                             <object class="AdwSwitchRow" id="mergeUniversalNanoleaf">
                               <property name="title" translatable="yes">Merge into universal menu</property>
                               <property name="subtitle" translatable="yes">This device's menu can be merged into one universal menu.</property>

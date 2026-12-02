@@ -2,7 +2,7 @@
 
 /**
  * extension smart-home
- * JavaScript Philips Hue sync screen: colour model
+ * JavaScript screen sync: colour model (shared by Philips Hue and Nanoleaf)
  *
  * @author Dhiego
  * @copyright Copyright 2026, Dhiego.

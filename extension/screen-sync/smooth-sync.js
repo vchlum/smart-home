@@ -2,7 +2,7 @@
 
 /**
  * extension smart-home
- * JavaScript Philips Hue sync screen: capture and streaming loops
+ * JavaScript screen sync: capture and streaming loops (shared by Philips Hue and Nanoleaf)
  *
  * @author Dhiego
  * @copyright Copyright 2026, Dhiego.
@@ -41,7 +41,8 @@
  *   send loop:    streams to the bridge at ~60 Hz, the smoother gliding every lamp towards
  *                 the latest analysed colour
  *
- * Plain JavaScript without gi:// imports: timers and I/O are injected by sync-screen.js.
+ * Plain JavaScript without gi:// imports: timers and I/O are injected by the caller
+ * (philipshue-desktopsync/sync-screen.js, nanoleaf/screen-mirror.js).
  */
 
 export const DEFAULTS = {
@@ -108,6 +109,21 @@ export class SmoothSyncEngine {
         }
         this._live.clear();
         this._smoother.reset();
+    }
+
+    /**
+     * Change the send period; a running engine restarts with it.
+     *
+     * @param {Number} ms period of messages to the device
+     */
+    setSendInterval(ms) {
+        if (this._cfg.sendIntervalMs === ms) {
+            return;
+        }
+        this._cfg.sendIntervalMs = ms;
+        if (this._running) {
+            this.start();
+        }
     }
 
     get running() {
