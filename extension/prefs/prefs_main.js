@@ -156,10 +156,18 @@ export const PreferencesMain = GObject.registerClass({
         this._settingsLoaded = {};
         this._rows = {};
         this._pages = {};
+        this._intensityNanoleafTimer = undefined;
 
         if (isAvahiBrowseInstalled()) {
             this._discoverDevices.subtitle = "";
         }
+
+        this.connect('destroy', () => {
+            if (this._intensityNanoleafTimer !== undefined) {
+                GLib.Source.remove(this._intensityNanoleafTimer);
+                this._intensityNanoleafTimer = undefined;
+            }
+        });
     }
 
     writeSettings() {
