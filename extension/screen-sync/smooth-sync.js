@@ -41,9 +41,11 @@
  *   send loop:    streams to the bridge at ~60 Hz, the smoother gliding every lamp towards
  *                 the latest analysed colour
  *
- * Plain JavaScript without gi:// imports: timers and I/O are injected by the caller
- * (philipshue-desktopsync/sync-screen.js, nanoleaf/screen-mirror.js).
+ * The engine owns its GLib timers (created and removed here); capture and I/O are injected
+ * by the caller (philipshue-desktopsync/sync-screen.js, nanoleaf/screen-mirror.js).
  */
+
+import GLib from 'gi://GLib';
 
 export const DEFAULTS = {
     captureIntervalMs: 61,  /* target period of screen captures */
@@ -58,10 +60,7 @@ export const DEFAULTS = {
 /**
  * Runs the capture loop and the send loop.
  *
- * Everything environment specific is injected:
- *   now()               monotonic time in ms
- *   timeoutAdd(ms, cb)  like GLib.timeout_add: cb returns true to repeat; returns an id
- *   timeoutRemove(id)   like GLib.Source.remove
+ * Device specific behaviour is injected:
  *   capture(isStale)    async, resolves to [[channel, [r, g, b]], ...]; isStale() turns true
  *                       once the watchdog has given up on this capture (or the engine
  *                       stopped), so it can skip side effects when it finally returns
@@ -95,7 +94,7 @@ export class SmoothSyncEngine {
         this._errorStreak = 0;
         this._hangStreak = 0;
         this._inFlightSince = -1;
-        this._lastSend = this._o.now();
+        this._lastSend = this._now();
         this._add(this._cfg.sendIntervalMs, () => this._sendTick());
         this._captureLoop(this._generation);
     }
@@ -105,7 +104,7 @@ export class SmoothSyncEngine {
         this._generation++;
 
         for (const id of this._live) {
-            this._o.timeoutRemove(id);
+            GLib.Source.remove(id);
         }
         this._live.clear();
         this._smoother.reset();
@@ -126,6 +125,11 @@ export class SmoothSyncEngine {
         }
     }
 
+    /** monotonic time in ms */
+    _now() {
+        return GLib.get_monotonic_time() / 1000;
+    }
+
     get running() {
         return this._running;
     }
@@ -135,13 +139,13 @@ export class SmoothSyncEngine {
      * runs, because a source must not be removed from inside its own callback.
      */
     _add(ms, cb) {
-        const id = this._o.timeoutAdd(ms, () => {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
             this._live.delete(id);
             const again = cb() && this._running;
             if (again) {
                 this._live.add(id);
             }
-            return again;
+            return again ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
         });
         this._live.add(id);
 
@@ -158,7 +162,7 @@ export class SmoothSyncEngine {
             return false;
         }
 
-        const t = this._o.now();
+        const t = this._now();
         const dt = Math.min(Math.max(t - this._lastSend, 0), this._cfg.maxStepMs);
         this._lastSend = t;
 
@@ -204,7 +208,7 @@ export class SmoothSyncEngine {
         }
 
         const token = ++this._captureToken;
-        const started = this._o.now();
+        const started = this._now();
         this._inFlightSince = started;
         const isStale = () =>
             !this._running || generation !== this._generation || token !== this._captureToken;
@@ -229,7 +233,7 @@ export class SmoothSyncEngine {
             this._errorStreak = 0;
             delay = Math.max(
                 this._cfg.minCaptureGapMs,
-                this._cfg.captureIntervalMs - (this._o.now() - started)
+                this._cfg.captureIntervalMs - (this._now() - started)
             );
         } catch (e) {
             if (isStale()) {

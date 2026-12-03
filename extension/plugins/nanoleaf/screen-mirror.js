@@ -34,7 +34,6 @@
  */
 
 import GObject from 'gi://GObject';
-import GLib from 'gi://GLib';
 import * as Utils from '../../utils.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 import * as SmoothSync from '../../screen-sync/smooth-sync.js';
@@ -191,13 +190,6 @@ export const ScreenMirror =  GObject.registerClass({
         });
 
         sub['engine'] = new SmoothSync.SmoothSyncEngine({
-            now: () => GLib.get_monotonic_time() / 1000,
-            timeoutAdd: (ms, cb) => GLib.timeout_add(
-                GLib.PRIORITY_DEFAULT,
-                ms,
-                () => cb() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE
-            ),
-            timeoutRemove: (source) => GLib.Source.remove(source),
             capture: (isStale) => sub['capture'].capture(isStale),
             send: (frame) => this._sendFrame(id, sub, frame),
             isActive: () => this.subs[id] === sub,

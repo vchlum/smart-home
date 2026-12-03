@@ -122,13 +122,6 @@ export const SyncSceen =  GObject.registerClass({
          * in the middle of the slider's icon steps (Subtle 0.125, Moderate 0.375, High 0.625,
          * Intense 0.875) and the far left is extra gradual. */
         this._engine = new SmoothSync.SmoothSyncEngine({
-            now: () => GLib.get_monotonic_time() / 1000,
-            timeoutAdd: (ms, cb) => GLib.timeout_add(
-                GLib.PRIORITY_DEFAULT,
-                ms,
-                () => cb() ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE
-            ),
-            timeoutRemove: (id) => GLib.Source.remove(id),
             capture: (isStale) => this._capture.capture(isStale),
             send: (frame) => this._sendFrame(frame),
             isActive: () => this._streaming,
