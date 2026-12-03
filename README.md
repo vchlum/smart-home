@@ -20,6 +20,7 @@ The features overview:
     - notification lights
  * Philips Hue desktop sync
     - synchronize screen/display with lights
+    - optionally only while media plays (sound or an MPRIS player); the lights return to their previous state afterwards
     - synchronize music with lights
     - synchronize cursor position with lights
     - start synchronizing on login
@@ -79,6 +80,10 @@ See the [API documentation](API.md) for details on available endpoints and usage
  1. `make install`
  1. Log out & Log in
  1. `gnome-extensions enable smart-home@chlumskyvaclav.gmail.com`
+
+## Tests
+  - `node --test tests/*.test.mjs` (Node 20.6 or newer, no dependencies; run with Node 24)
+  - The plugin tests run the real Philips Hue desktop sync plugin against a fake bridge, with GNOME Shell and GIO replaced by small stubs (`tests/harness`)
 
 ## Install dependencies
   - These are only required to install from source

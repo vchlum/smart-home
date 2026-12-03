@@ -460,3 +460,6 @@ msgstr ""
 
 msgid "Waiting for sound or media to play. The screen sync starts with the video, game or music."
 msgstr ""
+
+msgid "The Hue bridge did not accept the stream."
+msgstr ""

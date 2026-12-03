@@ -1,4 +1,4 @@
-// Run: node --test tests/
+// Run: node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MediaGate, MEDIA_START_DELAY_MS, MEDIA_STOP_DELAY_MS } from '../extension/screen-sync/media-gate.js';

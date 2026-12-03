@@ -47,6 +47,8 @@ import * as MediaWatcher from '../../screen-sync/media-watcher.js';
 import * as LightSnapshot from '../../screen-sync/light-snapshot.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 
+const MEDIA_RETRY_MS = 30000;      /* while another application streams to the area: look again this often */
+
 export const Plugin =  GObject.registerClass({
     GTypeName: "PhilipsHueDesktopSync",
 }, class Plugin extends SmartHomePanelMenu.SmartHomePanelMenu {
@@ -59,10 +61,18 @@ export const Plugin =  GObject.registerClass({
         this._blackBars = HueModel.BLACK_BAR_DEFAULT;
         this._mediaOnly = false;        /* "Sync only while media plays" (prefs) */
         this._mediaArmed = null;        /* switch id of the screen sync waiting for / following media */
+        this._mediaRearm = null;        /* switch id to follow media with again once the bridge is back */
+        this._mediaRefreshing = false;  /* a start waits for fresh area data */
+        this._mediaRetryTimer = null;   /* looks again while another application uses the area */
         this._mediaWatcher = null;
         this._mediaPausing = false;     /* we stopped the stream because the media stopped */
         this._mediaStarting = false;    /* waiting for the light snapshot before streaming */
         this._lightSnapshot = null;     /* the lights before the media-triggered sync */
+        this._snapshotTimer = null;     /* gives up waiting for the light snapshot */
+        this._restoreTimer = null;      /* puts the lights back after the sync */
+        this._restoreQueue = [];        /* lights the restore has not reached yet */
+        this._streamedAreaId = null;    /* entertainment area of the last started stream */
+        this._streamRetries = 0;        /* restarts after a failed DTLS handshake */
         this._bridgeSignals = [];
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
 
@@ -161,6 +171,9 @@ export const Plugin =  GObject.registerClass({
                     this._runOnStart();
                     this._firstTime = false;
                 }
+
+                this._rearmMedia();
+                this._mediaRefreshed();
             }
         );
         this._bridgeSignals.push(signal);
@@ -168,16 +181,33 @@ export const Plugin =  GObject.registerClass({
         signal = this._bridge.connect(
             'stream-disabled',
             () => {
+                /* a duplicate or late answer: there is no stream of ours it could be about */
+                if (!this.streamer) {
+                    Utils.logDebug('stream-disabled without a running stream, ignored.');
+                    return;
+                }
+
                 this.streamer.destroy();
                 this.streamer = null;
 
+                /* The area data cached before may say "active" (refreshed while streaming, e.g. by
+                 * opening the menu): it would look like another application streams and keep
+                 * "Sync only while media plays" from ever starting again. */
+                this._markAreaInactive(this._streamedAreaId);
+
                 /* "Sync only while media plays": stopped by us (media stopped) or restarting for
-                 * another area is expected; the bridge or the user ending it ends the waiting too */
+                 * another area is expected; the bridge ending it ends the waiting too */
                 if (this._mediaPausing) {
                     this._mediaPausing = false;
-                    this._restoreLights();
                 } else if (this._mediaArmed && !this.restartFunction) {
-                    this._disarmMedia(false);
+                    Utils.logDebug('media sync: stream ended by someone else, no longer following media');
+                    this._disarmMedia(false, true);
+                }
+
+                /* whoever ended it (media stopped, user switched off, bridge): the lights go back to
+                 * how they were before the media-triggered sync; nothing to do without a snapshot */
+                if (!this.restartFunction) {
+                    this._restoreLights();
                 }
 
                 if (this.restartFunction) {
@@ -204,7 +234,11 @@ export const Plugin =  GObject.registerClass({
                     this.streamer = null;
                 }
 
-                this._disarmMedia(false);
+                /* a lost connection is not a decision of the user: follow the media again once the
+                 * bridge answers (see _rearmMedia), with the lights remembered before the sync */
+                const followMedia = this._mediaArmed;
+                this._disarmMedia(false, true);
+                this._mediaRearm = followMedia;
 
                 this._updateData(this._entertainmentData);
                 this.dataReady();
@@ -388,6 +422,21 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-control'],
             'position': this._intensity,
             'icon': "HueSyncbox/intensity-high.svg"
+        }
+    }
+
+    /**
+     * The stream of an area ended: its cached entertainment data must not report it as active.
+     *
+     * @method _markAreaInactive
+     * @param {String} areaId entertainment area
+     * @private
+     */
+    _markAreaInactive(areaId) {
+        for (let d of this._entertainmentData ?? []) {
+            if (d['type'] === 'entertainment_configuration' && d['id'] === areaId) {
+                d['status'] = 'inactive';
+            }
         }
     }
 
@@ -627,17 +676,14 @@ export const Plugin =  GObject.registerClass({
             this._onStartTimer = null;
         }
 
-        this._disarmMedia(false);
-        if (this._restoreTimer) {
-            GLib.Source.remove(this._restoreTimer);
-            this._restoreTimer = null;
-        }
+        this._disarmMedia(false, true);     /* the remembered lights are put back below */
 
         if (this.streamer) {
             this.streamer.destroy();
             this.streamer = null;
             this._bridge.disableStream(this._currentAreaId, true);
         }
+        this._restoreLightsNow();
 
         this._bridge.clear();
         this._bridge = null;
@@ -658,6 +704,7 @@ export const Plugin =  GObject.registerClass({
         }
 
         this._currentAreaId = this._requestedAreaId;
+        this._streamedAreaId = this._currentAreaId;
 
         switch (this._featureId) {
             case 'sync-screen':
@@ -700,6 +747,11 @@ export const Plugin =  GObject.registerClass({
             this._bridge.keepEventStreamRequest();
             this.restartFunction = null;
             this.streamer.setParameters(this._brightness, this._intensity);
+            this.streamer.connect('stream-failed', (streamer) => {
+                if (streamer === this.streamer) {
+                    this._streamFailed();
+                }
+            });
 
             let timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
                 this._timers = Utils.removeFromArray(this._timers, timerId);
@@ -738,6 +790,7 @@ export const Plugin =  GObject.registerClass({
                 this._currentAreaId = null;
             }
         } else if (id) {
+            this._streamRetries = 0;
             if (this._mediaOnly && id === 'sync-screen') {
                 this._armMedia();
             } else {
@@ -754,7 +807,7 @@ export const Plugin =  GObject.registerClass({
      * @method _armMedia
      * @private
      */
-    async _armMedia() {
+    async _armMedia(quiet = false) {
         this._mediaArmed = (this._streamParameter !== undefined && this._streamParameter !== null)
             ? `sync-screen:${this._streamParameter}`
             : 'sync-screen';
@@ -772,16 +825,41 @@ export const Plugin =  GObject.registerClass({
         if (watcher.active) {
             this._mediaStart();
         } else {
-            Main.notify(
-                "Smart Home",
-                this._("Waiting for sound or media to play. The screen sync starts with the video, game or music.")
-            );
+            if (!quiet) {
+                Main.notify(
+                    "Smart Home",
+                    this._("Waiting for sound or media to play. The screen sync starts with the video, game or music.")
+                );
+            }
+            /* after a lost connection: the lights of the interrupted sync (nothing otherwise) */
+            this._restoreLights();
             this._updateData(this._entertainmentData);
             this.dataReady();
         }
     }
 
+    /**
+     * The bridge answers again after a lost connection: go back to following the media if the
+     * sync was waiting for or following media before (and the user did not switch it off since).
+     *
+     * @method _rearmMedia
+     * @private
+     */
+    _rearmMedia() {
+        const id = this._mediaRearm;
+        this._mediaRearm = null;
+        if (!id || !this._mediaOnly || this._mediaArmed || this.streamer) {
+            return;
+        }
+
+        const display = id.split(':')[1];
+        this._streamParameter = display === undefined ? null : Number(display);
+        Utils.logDebug(`media sync: bridge is back, following media again (${id})`);
+        this._armMedia(true);
+    }
+
     _mediaChanged(active) {
+        Utils.logDebug(`media sync: media ${active ? 'playing' : 'stopped'}`);
         if (!this._mediaArmed) {
             return;
         }
@@ -794,21 +872,75 @@ export const Plugin =  GObject.registerClass({
     }
 
     _mediaStart() {
-        /* another application streams to this area: stay armed, try at the next change */
-        if (this.streamer || this._someStreamAcive || !this._requestedAreaId || this._mediaStarting) {
+        if (this.streamer || !this._requestedAreaId || this._mediaStarting) {
+            Utils.logDebug(`media sync: not starting (streamer=${!!this.streamer}, area=${this._requestedAreaId}, starting=${this._mediaStarting})`);
+            return;
+        }
+
+        /* the data says another application streams to this area: it may be out of date, or that
+         * application may end soon, so ask the bridge and look again (see _mediaRefreshed) */
+        if (this._someStreamAcive) {
+            Utils.logDebug('media sync: the area looks busy, asking the bridge again');
+            this._mediaRefresh();
             return;
         }
 
         /* remember the lights first: while streaming, the bridge ignores normal commands */
-        if (this._lightSnapshot) {
+        this._mediaStarting = true;
+        if (this._lightSnapshot) {      /* kept from an interrupted sync: that is the state to go back to */
             this._mediaStartNow();
             return;
         }
-        this._mediaStarting = true;
         this._bridge.getLights();
         this._snapshotTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
             this._snapshotTimer = null;
             this._mediaStartNow();      /* no answer: sync anyway, the lights just stay as they end */
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /**
+     * Ask the bridge for fresh area data because a start was blocked by "another stream is active".
+     *
+     * @method _mediaRefresh
+     * @private
+     */
+    _mediaRefresh() {
+        if (this._mediaRefreshing || this._mediaRetryTimer) {
+            return;     /* already asked, or waiting to ask again */
+        }
+        this._mediaRefreshing = true;
+        this.requestData();
+    }
+
+    /**
+     * Fresh area data arrived. If a start was waiting for it: start when the area is free now, or
+     * look again in MEDIA_RETRY_MS while the media still plays (the other application may end).
+     *
+     * @method _mediaRefreshed
+     * @private
+     */
+    _mediaRefreshed() {
+        if (!this._mediaRefreshing) {
+            return;
+        }
+        this._mediaRefreshing = false;
+
+        if (!this._mediaArmed || this.streamer || !this._mediaWatcher?.active) {
+            return;
+        }
+
+        if (!this._someStreamAcive) {
+            this._mediaStart();
+            return;
+        }
+
+        Utils.logDebug(`media sync: the area is used by another application, looking again in ${MEDIA_RETRY_MS / 1000} s`);
+        this._mediaRetryTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MEDIA_RETRY_MS, () => {
+            this._mediaRetryTimer = null;
+            if (this._mediaArmed && !this.streamer && this._mediaWatcher?.active) {
+                this._mediaRefresh();
+            }
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -833,11 +965,40 @@ export const Plugin =  GObject.registerClass({
         }
         this._mediaStarting = false;
         if (!this._mediaArmed || this.streamer || this._someStreamAcive) {
+            Utils.logDebug('media sync: start dropped, the state changed while waiting for the light snapshot');
             return;
         }
 
         this._featureId = 'sync-screen';
+        this._streamRetries = 0;
         this.startStream();
+    }
+
+    /**
+     * The bridge did not complete the DTLS handshake (the client already retried): start the
+     * stream once more, then give up instead of leaving a stream that never shows anything.
+     *
+     * @method _streamFailed
+     * @private
+     */
+    _streamFailed() {
+        if (this._streamRetries < 1) {
+            this._streamRetries++;
+            Utils.logDebug('Hue stream: no handshake, starting the stream once more.');
+            this.changeStream();
+            return;
+        }
+
+        Utils.logError('Hue stream: the bridge did not accept the stream, giving up.');
+        Main.notify("Smart Home", this._("The Hue bridge did not accept the stream."));
+
+        if (this._mediaArmed) {
+            this._mediaStop();      /* stays armed: the next media tries again */
+        } else if (this._currentAreaId) {
+            this.restartFunction = null;
+            this._bridge.disableStream(this._currentAreaId);
+            this._currentAreaId = null;
+        }
     }
 
     /**
@@ -854,18 +1015,47 @@ export const Plugin =  GObject.registerClass({
             return;
         }
 
-        let i = 0;
+        this._restoreQueue = [...snapshot];
         const next = () => {
             this._restoreTimer = null;
-            if (!this._bridge || i >= snapshot.length) {
+            const s = this._restoreQueue.shift();
+            if (!this._bridge || !s) {
                 return GLib.SOURCE_REMOVE;
             }
-            const s = snapshot[i++];
             this._bridge.setLight(s.id, LightSnapshot.restoreBody(s), false);
             this._restoreTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 110, next);
             return GLib.SOURCE_REMOVE;
         };
         this._restoreTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, next);   /* let the bridge leave streaming mode */
+    }
+
+    /**
+     * Put the lights back right now, with synchronous requests: for shutdown and for the extension
+     * being disabled, where nothing may wait for a timer. Covers the lights remembered for a
+     * running stream and the ones a restore in progress had not reached yet.
+     *
+     * @method _restoreLightsNow
+     * @private
+     */
+    _restoreLightsNow() {
+        if (this._restoreTimer) {
+            GLib.Source.remove(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+
+        const lights = new Map();
+        for (const s of this._lightSnapshot ?? []) {
+            lights.set(s.id, s);
+        }
+        for (const s of this._restoreQueue) {     /* earlier than the snapshot of a newer stream */
+            lights.set(s.id, s);
+        }
+        this._lightSnapshot = null;
+        this._restoreQueue = [];
+
+        for (const s of lights.values()) {
+            this._bridge.setLight(s.id, LightSnapshot.restoreBody(s, 0), false, true);
+        }
     }
 
     _mediaStop() {
@@ -882,14 +1072,24 @@ export const Plugin =  GObject.registerClass({
      *
      * @method _disarmMedia
      * @param {Boolean} refresh update the menu
+     * @param {Boolean} keepSnapshot a stream is ending: keep the remembered lights, they are put
+     *                  back when the bridge confirms it
      * @private
      */
-    _disarmMedia(refresh = true) {
+    _disarmMedia(refresh = true, keepSnapshot = false) {
         const was = this._mediaArmed;
         this._mediaArmed = null;
+        this._mediaRearm = null;
         this._mediaPausing = false;
         this._mediaStarting = false;
-        this._lightSnapshot = null;
+        this._mediaRefreshing = false;
+        if (this._mediaRetryTimer) {
+            GLib.Source.remove(this._mediaRetryTimer);
+            this._mediaRetryTimer = null;
+        }
+        if (!keepSnapshot) {
+            this._lightSnapshot = null;
+        }
         if (this._snapshotTimer) {
             GLib.Source.remove(this._snapshotTimer);
             this._snapshotTimer = null;
@@ -932,7 +1132,8 @@ export const Plugin =  GObject.registerClass({
                 case 'sync-screen':
                 case 'sync-music':
                 case 'sync-cursor':
-                    this._disarmMedia();
+                    /* a media-triggered stream that is running (or being stopped) hands the lights back */
+                    this._disarmMedia(true, !!this._currentAreaId || this._mediaPausing);
                     if (this._currentAreaId) {
                         this._bridge.disableStream(this._currentAreaId);
                         this._currentAreaId = null;
@@ -1049,6 +1250,9 @@ export const Plugin =  GObject.registerClass({
             this._bridge.disableStream(this._currentAreaId, true);
             this._currentAreaId = null;
         }
+
+        /* the bridge leaves the lamps at the last streamed colour */
+        this._restoreLightsNow();
     }
 
     onShutdown = this._runOnShutdown;
