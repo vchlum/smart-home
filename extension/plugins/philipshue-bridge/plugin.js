@@ -146,6 +146,7 @@ export const Plugin =  GObject.registerClass({
         this.id = id;
         this._zonesFirst = Utils.PHILIPSHUEBRIDGE_DEFAULT_ZONESFIRST;
         this._showScenes = Utils.PHILIPSHUEBRIDGE_DEFAULT_SHOWSCENES;
+        this._sortByName = Utils.PHILIPSHUEBRIDGE_DEFAULT_SORTBYNAME;
         this._connectionTimeout = Utils.PHILIPSHUEBRIDGE_DEFAULT_TIMEOUT;
         this._bridgeSignals = [];
         this._offShutdown = false;
@@ -164,6 +165,10 @@ export const Plugin =  GObject.registerClass({
 
         if (this._pluginSettings[this.id]['show-scenes'] !== undefined) {
             this._showScenes =  this._pluginSettings[this.id]['show-scenes'] === 'true';
+        }
+
+        if (this._pluginSettings[this.id]['sort-by-name'] !== undefined) {
+            this._sortByName =  this._pluginSettings[this.id]['sort-by-name'] === 'true';
         }
 
         if (this._pluginSettings[this.id]['connection-timeout'] !== undefined) {

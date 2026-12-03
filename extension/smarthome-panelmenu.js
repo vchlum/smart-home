@@ -191,6 +191,8 @@ export const SmartHomePanelMenu = GObject.registerClass({
         /* plugins may set the delay before calling super._init() */
         this._rebuildDelay = this._rebuildDelay ?? 0;
         this._rebuildTimer = null;
+        /* plugins may set the sorting before calling super._init() */
+        this._sortByName = this._sortByName ?? Utils.ALL_DEFAULT_SORT_BY_NAME;
         this._menuObjects = {};
         this._allMenusSelected = {};
         this._menuSelected = {};
@@ -2731,6 +2733,27 @@ export const SmartHomePanelMenu = GObject.registerClass({
     }
 
     /**
+     * Returns keys of the object sorted by the 'name' property of the values.
+     * If sorting is disabled for the plugin, the original order is kept.
+     *
+     * @method _sortedIdsByName
+     * @param {Object} obj
+     * @private
+     * @return {Array}
+     */
+    _sortedIdsByName(obj) {
+        if (! this._sortByName) {
+            return Object.keys(obj);
+        }
+
+        return Object.keys(obj).sort(
+            (a, b) => String(obj[a]['name'] ?? '').localeCompare(
+                String(obj[b]['name'] ?? '')
+            )
+        );
+    }
+
+    /**
      * Creates groups for group sub menu
      * 
      * @method _createGroups
@@ -2771,7 +2794,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             };
         }
 
-        for (let id in this.data['devices']) {
+        for (let id of this._sortedIdsByName(this.data['devices'])) {
             if (this.data['devices'][id]['groups'] === undefined) {
                 continue;
             }
@@ -2829,7 +2852,13 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
         }
 
-        for (let id in this.groups) {
+        let sortedGroupIds = this._sortedIdsByName(this.groups);
+        if (this._sortByName && this.groups['_all_']) {
+            sortedGroupIds = sortedGroupIds.filter(id => id !== '_all_');
+            sortedGroupIds.unshift('_all_');
+        }
+
+        for (let id of sortedGroupIds) {
             let ids = this.groups[id]['ids'];
 
             if (ids.length === 0) {
@@ -2963,7 +2992,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
     _createStaticItems(groupId) {
         let items = [];
 
-        for (let id in this.data['devices']) {
+        for (let id of this._sortedIdsByName(this.data['devices'])) {
             if (! this.data['devices'][id]['groups']) {
                 continue;
             }
@@ -3013,7 +3042,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let items = [];
         let subItems;
         
-        for (let id in this.data['groups']) {
+        for (let id of this._sortedIdsByName(this.data['groups'])) {
             if (this.data['groups'][id]['section'] === 'static') {
                 subItems = []
 
@@ -3539,11 +3568,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
         }
 
-        let sortedIds = Object.keys(this.data['devices']).sort(
-            (a, b) => String(this.data['devices'][a]['name'] ?? '').localeCompare(
-                String(this.data['devices'][b]['name'] ?? '')
-            )
-        );
+        let sortedIds = this._sortedIdsByName(this.data['devices']);
 
         for (let id of sortedIds) {
             device = this.data['devices'][id];

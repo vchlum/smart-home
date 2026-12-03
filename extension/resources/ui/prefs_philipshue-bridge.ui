@@ -43,6 +43,14 @@
                             </child>
 
                             <child>
+                              <object class="AdwSwitchRow" id="switchSortByName">
+                                <property name="title" translatable="yes">Sort by name</property>
+                                <property name="subtitle" translatable="yes">Sort groups, devices and scenes in the menu alphabetically.</property>
+                                <signal name="notify::active" handler="_sortByNameSwitched" swapped="no"/>
+                              </object>
+                            </child>
+
+                            <child>
                               <object class="AdwSwitchRow" id="switchShowScenes">
                                 <property name="title" translatable="yes">Show scenes</property>
                                 <signal name="notify::active" handler="_showScenesSwitched" swapped="no"/>

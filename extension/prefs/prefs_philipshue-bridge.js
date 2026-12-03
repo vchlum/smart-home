@@ -60,6 +60,7 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
         'statusPage',
         'switchZonesFirst',
         'switchShowScenes',
+        'switchSortByName',
         'hideUnavailable',
         'comboIndicatorPosition',
         'mergeUniversal',
@@ -164,6 +165,13 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
         }
         this._switchShowScenes.active = showScenes;
 
+        let sortByName = Utils.PHILIPSHUEBRIDGE_DEFAULT_SORTBYNAME;
+        if (this._pluginSettings[this._id]['sort-by-name'] !== undefined) {
+            sortByName = this._pluginSettings[this._id]['sort-by-name'] === 'true';
+        }
+        this._switchSortByName.active = sortByName;
+        this._switchZonesFirst.sensitive = ! sortByName;
+
         let hideUnavailable = Utils.ALL_DEFAULT_HIDE_UNAVAILABLE;
         if (this._pluginSettings[this._id]['hide-unavailable'] !== undefined) {
             hideUnavailable = this._pluginSettings[this._id]['hide-unavailable'] === 'true';
@@ -254,6 +262,12 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
 
     _zonesFirstSwitched(object) {
         this._pluginSettings[this._id]['zones-first'] = String(object.active);
+        this._writeDevicesSettings();
+    }
+
+    _sortByNameSwitched(object) {
+        this._pluginSettings[this._id]['sort-by-name'] = String(object.active);
+        this._switchZonesFirst.sensitive = ! object.active;
         this._writeDevicesSettings();
     }
 
