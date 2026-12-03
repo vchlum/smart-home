@@ -79,7 +79,9 @@ export const SmartHome = GObject.registerClass({
             'changed',
             () => {
                 this.readSettings();
-                this._semaphore.callFunction(this.refreshPlugins.bind(this));
+                this._semaphore.callFunction(this.refreshPlugins.bind(this)).catch(
+                    e => Utils.logError(`refreshPlugins failed: ${e}\n${e.stack}`)
+                );
             }
         );
 
@@ -201,7 +203,7 @@ export const SmartHome = GObject.registerClass({
                 JSON.stringify(this._universalPlugins['settings']) !== JSON.stringify(pluginSettings) ) {
 
                 for (let i in this._universalPlugins['added']) {
-                    this.instances[Utils.SETTINGS_SMARTHOME_UNIVERSAL].removePlugin(i);
+                    this.instances[Utils.SETTINGS_SMARTHOME_UNIVERSAL]?.removePlugin(i);
                     this.removePlugin(i);
                 }
                 this._universalPlugins['added'] = {};

@@ -118,6 +118,17 @@ export const Plugin =  GObject.registerClass({
         this._pluginsSignal[pluginID].push(signal);
     }
 
+    removePlugin(pluginID) {
+        if (!this._plugins[pluginID]) {
+            return;
+        }
+
+        this.disconnectPluginSignals(pluginID);
+
+        delete(this._pluginsSignal[pluginID]);
+        delete(this._plugins[pluginID]);
+    }
+
     preparePlugin(settingsRead = false) {
         this._initialized = {};
         this._pluginRebuild = {};
@@ -141,11 +152,8 @@ export const Plugin =  GObject.registerClass({
     destroy() {
         Utils.logDebug(`Smart Home universal plugin clearing.`);
 
-        for ( let pluginID in this._plugins) {
-            this.disconnectPluginSignals(pluginID);
-
-            delete(this._pluginsSignal[pluginID]);
-            delete(this._plugins[pluginID]);
+        for (let pluginID in this._plugins) {
+            this.removePlugin(pluginID);
         }
 
         this.cancelPendingRebuild();
@@ -278,7 +286,9 @@ export const Plugin =  GObject.registerClass({
     }
 
     requestData() {
-        this._semaphore.callFunction(this._requestAllData.bind(this));
+        this._semaphore.callFunction(this._requestAllData.bind(this)).catch(
+            e => Utils.logError(`_requestAllData failed: ${e}\n${e.stack}`)
+        );
     }
 
     _getGroupIds(id) {

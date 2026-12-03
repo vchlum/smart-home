@@ -102,7 +102,9 @@ export const Plugin =  GObject.registerClass({
         this.data = {'config': {}, 'devices': {}, 'groups': {}};
         this.data['config'] = {'_all_': {'name': this._("All rooms")}};
 
-        this._semaphore.callFunction(this._updateDevices.bind(this));
+        this._semaphore.callFunction(this._updateDevices.bind(this)).catch(
+            e => Utils.logError(`_updateDevices failed: ${e}\n${e.stack}`)
+        );
 
         this._prepared = true;
         Utils.logDebug(`Shelly ready.`);
@@ -568,7 +570,9 @@ export const Plugin =  GObject.registerClass({
     }
 
     requestData() {
-        this._semaphore.callFunction(this._updateDevices.bind(this));
+        this._semaphore.callFunction(this._updateDevices.bind(this)).catch(
+            e => Utils.logError(`_updateDevices failed: ${e}\n${e.stack}`)
+        );
     }
 
     /**

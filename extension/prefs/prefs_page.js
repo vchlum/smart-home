@@ -65,7 +65,9 @@ export const PreferencesPage = GObject.registerClass({
             }
 
             this.readSettings();
-            this._semaphore.callFunction(this.updatePreferences.bind(this));
+            this._semaphore.callFunction(this.updatePreferences.bind(this)).catch(
+                e => Utils.logError(`updatePreferences failed: ${e}\n${e.stack}`)
+            );
         });
 
         this.readSettings();

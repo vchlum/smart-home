@@ -49,7 +49,12 @@ export class Semaphore {
         } else if (this.runningRequests < this.maxConcurrentRequests) {
             let { resolve, reject, fnToCall, args } = this.currentRequests.shift();
             this.runningRequests++;
-            let req = fnToCall(...args);
+            let req;
+            try {
+                req = Promise.resolve(fnToCall(...args));
+            } catch (err) {
+                req = Promise.reject(err);
+            }
             req.then((res) => resolve(res))
                 .catch((err) => reject(err))
                 .finally(() => {
