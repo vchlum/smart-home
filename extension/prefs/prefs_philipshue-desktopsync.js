@@ -62,6 +62,8 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
         'hideUnavailable',
         'comboIndicatorPosition',
         'comboDarkFade',
+        'comboBlackBars',
+        'mediaOnly',
         'devicesOnLogin',
         'comboSyncMode',
         'syncList',
@@ -170,6 +172,11 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
         const darkFade = this._pluginSettings[this._id]['dark-fade'] ?? HueModel.DARK_FADE_DEFAULT;
         this._comboDarkFade.selected = Math.max(0, HueModel.DARK_FADE_MODES.indexOf(darkFade));
 
+        this._mediaOnly.active = this._pluginSettings[this._id]['media-only'] === 'true';
+
+        const blackBars = this._pluginSettings[this._id]['black-bars'] ?? HueModel.BLACK_BAR_DEFAULT;
+        this._comboBlackBars.selected = Math.max(0, HueModel.BLACK_BAR_MODES.indexOf(blackBars));
+
         let autoStartMode = 0;
         if (this._onLoginSettings['autostart-mode'] !== undefined) {
             let syncMode = this._onLoginSettings['autostart-mode'].split(':');
@@ -236,6 +243,20 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
             return;
         }
         this._pluginSettings[this._id]['dark-fade'] = mode;
+        this._writeDevicesSettings();
+    }
+
+    _mediaOnlySwitched(object) {
+        this._pluginSettings[this._id]['media-only'] = String(object.active);
+        this._writeDevicesSettings();
+    }
+
+    _blackBarsSelected(object) {
+        const mode = HueModel.BLACK_BAR_MODES[object.selected] ?? HueModel.BLACK_BAR_DEFAULT;
+        if (this._pluginSettings[this._id]['black-bars'] === mode) {
+            return;
+        }
+        this._pluginSettings[this._id]['black-bars'] = mode;
         this._writeDevicesSettings();
     }
 

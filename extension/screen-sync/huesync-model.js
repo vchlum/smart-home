@@ -279,34 +279,87 @@ export function trimeanRGB(img, rect, maxSamples = OFFICIAL.trimeanMaxSamples) {
 /* -------------------------------- black bars -------------------------------- */
 
 /**
- * Letterbox / pillarbox detection with the official parameters: rows (columns) are tested only
- * in the middle 40..60 % band, a line is black when every sampled channel <= 9, and a bar size
- * is only trusted when it was present in every one of the last 200 frames (so content is never
- * cropped because of one dark frame; bars disappear immediately when the picture fills again).
- * Fully black frames are skipped: they carry no information about bars.
+ * Black bar detection modes ("Black bar detection" in prefs):
+ *  - 'robust'   (default) tolerates noise and subtitles, reacts within seconds, see BlackBarDetector
+ *  - 'official' exactly the Hue Sync for PC algorithm
+ */
+export const BLACK_BAR_MODES = ['robust', 'official'];
+export const BLACK_BAR_DEFAULT = 'robust';
+
+/**
+ * Letterbox / pillarbox detection, so lamps follow the real picture and not black bars.
+ *
+ * Both modes test rows (columns) only in the middle 40..60 % band, and a line is black when its
+ * channels are <= 9 (OFFICIAL.blackBarColorThreshold).
+ *
+ * 'official': a bar size is only trusted when it was present in every one of the last 200 frames
+ * (so content is never cropped because of one dark frame; bars disappear immediately when the
+ * picture fills again). Fully black frames are skipped: they carry no information about bars.
+ *
+ * 'robust' (same idea, fewer ways to lose the crop):
+ *  - a line is black when at most 5 % of its pixels are brighter (noise, compression, logos);
+ *  - a bar is trusted when it was present in every informative frame of the last windowMs
+ *    (at least minFrames of them), in time instead of frame counts, so it is ready after
+ *    seconds whatever the capture rate;
+ *  - frames that say nothing about bars (all black, fades, or "bars" covering more than 60 % of
+ *    the screen = a dark scene) are skipped, and the window only advances while there is
+ *    picture (gaps count at most 250 ms), so a fade to black keeps the crop;
+ *  - letterbox / pillarbox bars are symmetric: the larger side counts, so subtitles drawn into
+ *    the lower bar (common with cinema films) do not cancel the detection.
  */
 export class BlackBarDetector {
-    constructor(historySize = OFFICIAL.blackBarHistorySize) {
-        this._size = historySize;
-        this._hist = [];
-        this._last = null;      /* {W, H, rect} of the previous result */
+    /**
+     * @param {String} mode one of BLACK_BAR_MODES
+     * @param {Number} windowMs robust mode: how long a bar must be stable
+     * @param {Number} minFrames robust mode: at least this many informative frames in the window
+     */
+    constructor(mode = BLACK_BAR_DEFAULT, windowMs = 5000, minFrames = 15) {
+        this._size = OFFICIAL.blackBarHistorySize;
+        this._windowMs = windowMs;
+        this._minFrames = minFrames;
+        this._mode = BLACK_BAR_MODES.includes(mode) ? mode : BLACK_BAR_DEFAULT;
+        this.reset();
+    }
+
+    /**
+     * Change the mode of a running detector (starts with an empty history).
+     *
+     * @method setMode
+     * @param {String} mode one of BLACK_BAR_MODES
+     */
+    setMode(mode) {
+        const m = BLACK_BAR_MODES.includes(mode) ? mode : BLACK_BAR_DEFAULT;
+        if (m !== this._mode) {
+            this._mode = m;
+            this.reset();
+        }
     }
 
     _isBlack(img, x0, x1, y0, y1) {
         const t = OFFICIAL.blackBarColorThreshold;
+        const robust = this._mode === 'robust';
+        let n = 0, bright = 0;
         for (let y = y0; y < y1; y++) {
             let i = y * img.rowstride + x0 * img.nChannels;
             for (let x = x0; x < x1; x++, i += img.nChannels) {
                 if (img.pixels[i] > t || img.pixels[i + 1] > t || img.pixels[i + 2] > t) {
-                    return false;
+                    if (!robust) {
+                        return false;
+                    }
+                    bright++;
                 }
+                n++;
             }
         }
-        return true;
+        return bright * 20 <= n;   /* official: bright is 0; robust: at most 5 % */
     }
 
-    /** @return {Array} content rectangle [x0, x1, y0, y1] in pixels */
-    update(img) {
+    /**
+     * @param {Object} img pixel buffer
+     * @param {Number} now time in ms, used by the robust mode (default: Date.now())
+     * @return {Array} content rectangle [x0, x1, y0, y1] in pixels
+     */
+    update(img, now = Date.now()) {
         const W = img.width, H = img.height;
         const cx0 = Math.floor(W * OFFICIAL.blackBarScanFrom), cx1 = Math.ceil(W * OFFICIAL.blackBarScanTo);
         const cy0 = Math.floor(H * OFFICIAL.blackBarScanFrom), cy1 = Math.ceil(H * OFFICIAL.blackBarScanTo);
@@ -316,6 +369,12 @@ export class BlackBarDetector {
         while (left < W / 2 - 1 && this._isBlack(img, left, left + 1, cy0, cy1)) left++;
         while (right < W / 2 - 1 && this._isBlack(img, W - 1 - right, W - right, cy0, cy1)) right++;
 
+        return this._mode === 'official'
+            ? this._official(W, H, top, bottom, left, right)
+            : this._robust(W, H, top, bottom, left, right, now);
+    }
+
+    _official(W, H, top, bottom, left, right) {
         /* a fully black frame (fade to black, dark title card) says nothing about bars: keep it
          * out of the history, otherwise its zeros would cancel the cropping for 200 frames */
         if (top >= H / 2 - 1 || left >= W / 2 - 1) {
@@ -342,9 +401,35 @@ export class BlackBarDetector {
         return rect.slice();
     }
 
+    _robust(W, H, top, bottom, left, right, now) {
+        if (top + bottom < H * 0.6 && left + right < W * 0.6) {
+            if (this._lastInformative !== null) {
+                this._clock += Math.min(Math.max(now - this._lastInformative, 0), 250);
+            }
+            this._lastInformative = now;
+            this._rhist.push([this._clock, Math.max(top, bottom), Math.max(left, right)]);
+        }
+        while (this._rhist.length > 0 && this._rhist[0][0] < this._clock - this._windowMs) {
+            this._rhist.shift();
+        }
+
+        if (this._rhist.length < this._minFrames || this._clock - this._rhist[0][0] < this._windowMs * 0.8) {
+            return [0, W, 0, H];
+        }
+        let tb = Infinity, lr = Infinity;
+        for (const h of this._rhist) {
+            tb = Math.min(tb, h[1]);
+            lr = Math.min(lr, h[2]);
+        }
+        return [lr, W - lr, tb, H - tb];
+    }
+
     reset() {
         this._hist = [];
         this._last = null;
+        this._rhist = [];
+        this._clock = 0;
+        this._lastInformative = null;
     }
 }
 

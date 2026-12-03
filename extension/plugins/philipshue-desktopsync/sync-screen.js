@@ -93,6 +93,16 @@ export const SyncSceen =  GObject.registerClass({
         }
     }
 
+    /**
+     * "Black bar detection" from prefs; applies immediately to a running sync.
+     *
+     * @method setBlackBars
+     * @param {String} mode one of HueModel.BLACK_BAR_MODES
+     */
+    setBlackBars(mode) {
+        this._barDetector.setMode(mode);
+    }
+
     async initSyncSceen() {
         if (!this._streaming) {
             return;
