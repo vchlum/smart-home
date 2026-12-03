@@ -436,3 +436,27 @@ msgstr ""
 
 msgid "Slow"
 msgstr ""
+
+msgid "Sync only while media plays"
+msgstr ""
+
+msgid "Screen sync waits until something plays sound (video, game, music) or a media player plays, and stops a few seconds after it ends, so the lights keep their normal state otherwise"
+msgstr ""
+
+msgid "Black bar detection"
+msgstr ""
+
+msgid "How the black bars of films are found, so the lights follow the real picture (screen sync)"
+msgstr ""
+
+msgid "Robust (noise, subtitles, fast)"
+msgstr ""
+
+msgid "Like Hue Sync for PC"
+msgstr ""
+
+msgid "waiting for media"
+msgstr ""
+
+msgid "Waiting for sound or media to play. The screen sync starts with the video, game or music."
+msgstr ""

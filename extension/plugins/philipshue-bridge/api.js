@@ -218,7 +218,8 @@ export const RequestType = {
     ENTERTAIMENT_STREAM_ENABLED: 13,
     ENTERTAIMENT_STREAM_DISABLED: 14,
     NEW_USER: 15,
-    EVENT: 16
+    EVENT: 16,
+    LIGHTS_SNAPSHOT: 17
 };
 
 const Message = class Message extends Soup.Message {
@@ -256,6 +257,7 @@ export const PhilipsHueBridge =  GObject.registerClass({
         'entertainment-data': {},
         'stream-enabled': {},
         'stream-disabled': {},
+        'lights-snapshot': {},
         'connection-problem': {},
         'event-stream-started': {},
         'event-stream-stopped': {},
@@ -369,6 +371,10 @@ export const PhilipsHueBridge =  GObject.registerClass({
 
             case RequestType.EVENT:
                 this.emit('event-stream-data');
+                break;
+
+            case RequestType.LIGHTS_SNAPSHOT:
+                this.emit('lights-snapshot');
                 break;
 
             case RequestType.NO_RESPONSE_NEED:
@@ -685,6 +691,11 @@ export const PhilipsHueBridge =  GObject.registerClass({
         let data = {"action": "stop"}
 
         this._PUT(url, requestType, data, synchronous)
+    }
+
+    /** all lights, answered with 'lights-snapshot' (to remember them before a stream) */
+    getLights() {
+        this._GET(`${this._url}/resource/light`, RequestType.LIGHTS_SNAPSHOT);
     }
 
     createUser() {

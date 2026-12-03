@@ -77,6 +77,30 @@
                               </object>
                             </child>
 
+                            <child>
+                              <object class="AdwSwitchRow" id="mediaOnly">
+                                <property name="title" translatable="yes">Sync only while media plays</property>
+                                <property name="subtitle" translatable="yes">Screen sync waits until something plays sound (video, game, music) or a media player plays, and stops a few seconds after it ends, so the lights keep their normal state otherwise</property>
+                                <signal name="notify::active" handler="_mediaOnlySwitched" swapped="no"/>
+                              </object>
+                            </child>
+
+                            <child>
+                              <object class="AdwComboRow" id="comboBlackBars">
+                                <property name="title" translatable="yes">Black bar detection</property>
+                                <property name="subtitle" translatable="yes">How the black bars of films are found, so the lights follow the real picture (screen sync)</property>
+                                <property name="model">
+                                  <object class="GtkStringList">
+                                    <items>
+                                      <item translatable="yes" comments="black-bars robust">Robust (noise, subtitles, fast)</item>
+                                      <item translatable="yes" comments="black-bars official">Like Hue Sync for PC</item>
+                                    </items>
+                                  </object>
+                                </property>
+                                <signal name="notify::selected-item" handler="_blackBarsSelected" swapped="no"/>
+                              </object>
+                            </child>
+
                           </object>
                         </child>
 
