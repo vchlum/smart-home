@@ -43,6 +43,7 @@ import * as gcm from '../../crypto/gcm.js';
 /* https://tools.ietf.org/html/rfc6347#section-4.3.2 */
 
 const DTLS_MASTER_SECRET_LENGTH = 48;
+const HANDSHAKE_RETRY_GAP_MS = 50;     /* between cancelling a handshake write and sending it again */
 
 const handshakeType = {
     HELLO_REQUEST: 0,
@@ -211,7 +212,8 @@ export const DTLSClient =  GObject.registerClass({
     },
     Signals: {
         "connected": {},
-        "disconnected": {}
+        "disconnected": {},
+        "failed": {}        /* the handshake did not finish, even after retries */
     }
 }, class DTLSClient extends GObject.Object {
 
@@ -317,11 +319,13 @@ export const DTLSClient =  GObject.registerClass({
     }
 
     _initiateHandshake(attemptCounter) {
-        this._ouputCancelleable.reset();
         if (attemptCounter > 2) {
+            Utils.logError("DTLS handshake with the bridge failed, no answer after 3 attempts.");
+            this.emit("failed");
             return;
         }
 
+        this._ouputCancelleable.reset();
         this._sendHandshakeRequest();
 
         let timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
@@ -330,7 +334,15 @@ export const DTLSClient =  GObject.registerClass({
             /* if  the handshake is still in progress, we have probably lost some UDP data, try again */
             if (this._handshakeInProgress) {
                 this._ouputCancelleable.cancel();
-                this._initiateHandshake(++ attemptCounter);
+
+                /* GIO keeps the cancelled write pending until it has finished: a new write
+                 * started right now fails with "stream has a pending operation" */
+                let retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDSHAKE_RETRY_GAP_MS, () => {
+                    this._timers = Utils.removeFromArray(this._timers, retryId);
+                    this._initiateHandshake(++ attemptCounter);
+                    return GLib.SOURCE_REMOVE;
+                });
+                this._timers.push(retryId);
             }
             return GLib.SOURCE_REMOVE;
         });
@@ -392,7 +404,16 @@ export const DTLSClient =  GObject.registerClass({
             GLib.PRIORITY_DEFAULT,
             this._ouputCancelleable,
             (o, res) => {
-                this._outputStream.write_all_finish(res);
+                try {
+                    this._outputStream.write_all_finish(res);
+                } catch (e) {
+                    /* cancelled by a handshake retry or on disconnect: the retry (or the end of
+                     * the connection) takes over, so this message is not followed up */
+                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                        Utils.logDebug(`DTLS write failed: ${e}`);
+                    }
+                    return;
+                }
                 if (callback != null) {
                     callback.call(this);
                 }

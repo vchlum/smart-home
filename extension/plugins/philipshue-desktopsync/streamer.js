@@ -38,6 +38,9 @@ import * as DTLSClient from './dtlsclient.js';
 
 export const Streamer =  GObject.registerClass({
     GTypeName: "SmartHomeDTLSStreamer",
+    Signals: {
+        "stream-failed": {}     /* the bridge never completed the DTLS handshake */
+    },
 }, class Streamer extends GObject.Object {
     _init(ip, userName, clientKey) {
         super._init();
@@ -73,6 +76,11 @@ export const Streamer =  GObject.registerClass({
                     this.streamingFunctionStop();
                 }
             }
+        );
+
+        this._signalFailed = this.dtls.connect(
+            'failed',
+            () => this.emit('stream-failed')
         );
     }
 
@@ -171,6 +179,7 @@ export const Streamer =  GObject.registerClass({
     disconnectSignals() {
         this.dtls.disconnect(this._signalConnect);
         this.dtls.disconnect(this._signalDisconnect);
+        this.dtls.disconnect(this._signalFailed);
     }
 
     /**

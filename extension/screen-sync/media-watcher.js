@@ -36,6 +36,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {MediaGate} from './media-gate.js';
+import * as Utils from '../utils.js';
 
 /* The GNOME volume library (what the system menu uses); optional: without it only MPRIS counts */
 let Gvc = null;
@@ -72,13 +73,13 @@ export class MediaWatcher {
         this._onChange = onChange;
         this._gate = new MediaGate();
         this._status = new Map();       /* unique bus name -> PlaybackStatus */
-        this._owners = new Map();       /* well-known MPRIS name -> unique bus name */
         this._subs = [];
         this._timer = 0;
         this._bus = null;
         this._cancel = null;
         this._mixer = null;
         this._audioTimer = 0;
+        this._lastSignal = '';          /* last detection state that was logged */
     }
 
     /** a media player (MPRIS) is playing */
@@ -156,7 +157,6 @@ export class MediaWatcher {
                 }
                 if (oldOwner) {
                     this._status.delete(oldOwner);
-                    this._owners.delete(name);
                     this._changed();
                 }
                 if (newOwner) {
@@ -212,7 +212,6 @@ export class MediaWatcher {
     }
 
     async _track(name, owner) {
-        this._owners.set(name, owner);
         try {
             const reply = await this._call(name, MPRIS_PATH, PROPS_IFACE, 'Get',
                 new GLib.Variant('(ss)', [PLAYER_IFACE, 'PlaybackStatus']));
@@ -248,7 +247,14 @@ export class MediaWatcher {
         }
         const before = this._gate.active;
         const now = this._now();
-        const after = this._gate.update(this.playing, now);
+        const audio = this.audioPlaying;
+        const mpris = this.mprisPlaying;
+        const signal = `audio=${audio} mpris=${mpris}`;
+        if (signal !== this._lastSignal) {
+            this._lastSignal = signal;
+            Utils.logDebug(`media watcher: ${signal} (sync ${before ? 'active' : 'waiting'})`);
+        }
+        const after = this._gate.update(audio || mpris, now);
         if (after !== before) {
             this._onChange(after);
         }
@@ -292,7 +298,6 @@ export class MediaWatcher {
         this._subs = [];
         this._bus = null;
         this._status.clear();
-        this._owners.clear();
         this._onChange = null;
     }
 }
