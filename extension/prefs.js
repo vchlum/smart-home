@@ -37,7 +37,9 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Gettext from 'gettext';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import * as Utils from './utils.js';
 
 export default class SmartHome extends ExtensionPreferences {
     async fillPreferencesWindow(window) {
@@ -45,6 +47,8 @@ export default class SmartHome extends ExtensionPreferences {
         Gio.resources_register(resource);
 
         window.set_default_size(1000, 800);
+
+        this._setupTranslations();
 
         const dummyPage = new Adw.PreferencesPage();
         window.add(dummyPage);
@@ -63,5 +67,24 @@ export default class SmartHome extends ExtensionPreferences {
         );
         window.set_default_size(1000, 800);
         window.add(prefs);
+    }
+
+    /**
+     * Honor the 'force-english' setting also in preferences.
+     * The prefs run in a separate process, so binding the extension's
+     * gettext domain to a non-existent directory makes both gettext()
+     * calls and translatable strings in UI templates fall back to English.
+     */
+    _setupTranslations() {
+        const domain = this.metadata['gettext-domain'];
+        if (!domain) {
+            return;
+        }
+
+        if (this.getSettings().get_boolean(Utils.SETTINGS_FORCE_ENGLISH)) {
+            Gettext.bindtextdomain(domain, GLib.build_filenamev([this.path, 'no-locale']));
+        } else {
+            this.initTranslations(domain);
+        }
     }
 }
