@@ -444,3 +444,45 @@ msgstr "Plynule v tmavých scénách"
 
 msgid "Slow"
 msgstr "Pomalu"
+
+msgid "Sync only while media plays"
+msgstr "Synchronizovat jen při přehrávání médií"
+
+msgid "Screen sync waits until something plays sound (video, game, music) or a media player plays, and stops a few seconds after it ends, so the lights keep their normal state otherwise"
+msgstr "Synchronizace obrazovky čeká, dokud něco nepřehrává zvuk (video, hra, hudba) nebo nehraje přehrávač médií, a zastaví se několik sekund po skončení, takže jinak si světla ponechají svůj běžný stav"
+
+msgid "Black bar detection"
+msgstr "Detekce černých pruhů"
+
+msgid "How the black bars of films are found, so the lights follow the real picture (screen sync)"
+msgstr "Jak se hledají černé pruhy u filmů, aby světla sledovala skutečný obraz (synchronizace obrazovky)"
+
+msgid "Robust (noise, subtitles, fast)"
+msgstr "Robustní (šum, titulky, rychlá)"
+
+msgid "Like Hue Sync for PC"
+msgstr "Jako Hue Sync pro PC"
+
+msgid "waiting for media"
+msgstr "čekání na média"
+
+msgid "Waiting for sound or media to play. The screen sync starts with the video, game or music."
+msgstr "Čekání na přehrávání zvuku nebo médií. Synchronizace obrazovky se spustí s videem, hrou nebo hudbou."
+
+msgid "The Hue bridge did not accept the stream."
+msgstr "Hue most nepřijal proud vysílání."
+
+msgid "How fast the lights follow the screen (screen sync)"
+msgstr "Jak rychle světla následují obrazovku (synchronizace obrazovky)"
+
+msgid "Refresh rate"
+msgstr "Obnovovací frekvence"
+
+msgid "Colour updates sent to the panels per second (screen sync). Use a lower rate if the panels stutter."
+msgstr "Počet aktualizací barev odeslaných panelům za sekundu (synchronizace obrazovky). Pokud panely trhaně blikají, použijte nižší frekvenci."
+
+msgid "Sort by name"
+msgstr "Seřadit podle jména"
+
+msgid "Sort groups, devices and scenes in the menu alphabetically."
+msgstr "Seřadit skupiny, zařízení a scény v nabídce podle abecedy."

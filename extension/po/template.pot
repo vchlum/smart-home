@@ -463,3 +463,18 @@ msgstr ""
 
 msgid "The Hue bridge did not accept the stream."
 msgstr ""
+
+msgid "How fast the lights follow the screen (screen sync)"
+msgstr ""
+
+msgid "Refresh rate"
+msgstr ""
+
+msgid "Colour updates sent to the panels per second (screen sync). Use a lower rate if the panels stutter."
+msgstr ""
+
+msgid "Sort by name"
+msgstr ""
+
+msgid "Sort groups, devices and scenes in the menu alphabetically."
+msgstr ""
