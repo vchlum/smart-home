@@ -74,6 +74,7 @@ export const Plugin =  GObject.registerClass({
         this._streamedAreaId = null;    /* entertainment area of the last started stream */
         this._streamRetries = 0;        /* restarts after a failed DTLS handshake */
         this._bridgeSignals = [];
+        this._sortByName = false;
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
 
         this._brightness = 0.5;
