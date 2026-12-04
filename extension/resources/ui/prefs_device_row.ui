@@ -8,6 +8,18 @@
     <property name="action-name">navigation.push</property>
 
     <child>
+      <object class="GtkImage" id="starIcon">
+        <property name="icon-name">starred-symbolic</property>
+        <property name="valign">center</property>
+        <property name="visible">false</property>
+        <property name="tooltip-text" translatable="yes">Discovered, not added yet</property>
+        <style>
+          <class name="dimmed"/>
+        </style>
+      </object>
+    </child>
+
+    <child>
       <object class="GtkButton" id="buttonTrash">
         <property name="valign">center</property>
         <property name="icon_name">user-trash-symbolic</property>

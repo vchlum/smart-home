@@ -168,6 +168,22 @@ const deviceActions = {
         capability: 'up/down',
         run: (instance, id) => instance.downSingle(id)
     },
+    'volume': {
+        capability: 'volume',
+        run: (instance, id, body) => instance.volumeSingle(id, clamp01(body['value']))
+    },
+    'play-pause': {
+        capability: 'media',
+        run: (instance, id) => instance.playPauseSingle(id)
+    },
+    'next': {
+        capability: 'media',
+        run: (instance, id) => instance.nextSingle(id)
+    },
+    'previous': {
+        capability: 'media',
+        run: (instance, id) => instance.previousSingle(id)
+    },
 };
 
 const groupActions = {
@@ -202,6 +218,22 @@ const groupActions = {
     'down': {
         capability: 'up/down',
         run: (instance, id, ids) => instance.downGroup(id, ids)
+    },
+    'volume': {
+        capability: 'volume',
+        run: (instance, id, ids, body) => instance.volumeGroup(id, ids, clamp01(body['value']))
+    },
+    'play-pause': {
+        capability: 'media',
+        run: (instance, id, ids) => instance.playPauseGroup(id, ids)
+    },
+    'next': {
+        capability: 'media',
+        run: (instance, id, ids) => instance.nextGroup(id, ids)
+    },
+    'previous': {
+        capability: 'media',
+        run: (instance, id, ids) => instance.previousGroup(id, ids)
     },
 };
 

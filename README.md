@@ -2,7 +2,7 @@
 ![screenshot](https://github.com/vchlum/smart-home/blob/main/screenshot.png)
 
 ## Gnome Shell extension
-Smart Home is a Gnome Shell extension allowing to control multiple smart devices like Home Assistant, Philips Hue bridge, Philips Hue syncbox, Ikea Dirigera, Nanoleaf devices, and Shelly devices. The extension requires local network connection.
+Smart Home is a Gnome Shell extension allowing to control multiple smart devices like Home Assistant, Philips Hue bridge, Philips Hue syncbox,  Google Cast devices, Ikea Dirigera, Nanoleaf devices, and Shelly devices. The extension requires local network connection.
 
 The features overview:
  * Home Assistant
@@ -28,6 +28,11 @@ The features overview:
     - switch on/off
     - control synchronizing
     - select HDMI input
+ * Google Cast (Chromecast, Google TV, Nest speakers, speaker groups, ...)
+    - play/pause, previous/next track
+    - volume
+    - show what is playing
+    - no Google account or cloud needed, talks to the devices directly on the local network
  * Nanoleaf
     - lights (brightness, color, temperature)
     - scenes
@@ -46,7 +51,7 @@ The features overview:
     - show power consumption per device
 
 ## Smart Home Universal menu
-Usually, each device has its own menu in the status bar. Devices like Home Assistant, Philips Hue Bridge, Ikea Dirigera, Nanoleaf, and Shelly can be merged into one Smart Home menu. Groups/Rooms with the same name are marged into one in the Smart Home menu. The device merging can be turned on/off in the settings per device.
+Usually, each device has its own menu in the status bar. Devices like Home Assistant, Philips Hue Bridge, Google Cast, Ikea Dirigera, Nanoleaf, and Shelly can be merged into one Smart Home menu. Groups/Rooms with the same name are marged into one in the Smart Home menu. The device merging can be turned on/off in the settings per device.
 
 ## Troubleshooting
  1. If you are experiencing any trouble with the upgrade, try to log out and log in again.

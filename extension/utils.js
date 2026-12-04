@@ -55,6 +55,7 @@ export const SETTINGS_NANOLEAF = "nanoleaf";
 export const SETTINGS_IKEADIRIGERA = "ikea-dirigera";
 export const SETTINGS_HOMEASSISTANT = "home-assistant";
 export const SETTINGS_SHELLY = "shelly";
+export const SETTINGS_GOOGLECAST = "google-cast";
 export const SETTINGS_SMARTHOME_UNIVERSAL = "smart-home-universal";
 export const SETTINGS_PLUGIN_TYPE = "a{sa{ss}}";
 
@@ -72,12 +73,14 @@ export const PLUGIN_LIST = [
     SETTINGS_IKEADIRIGERA,
     SETTINGS_HOMEASSISTANT,
     SETTINGS_SHELLY,
+    SETTINGS_GOOGLECAST,
 ];
 
 export const PLUGIN_ALL_IN_ONE = [
     SETTINGS_SMARTHOME_UNIVERSAL,
     SETTINGS_NANOLEAF,
     SETTINGS_SHELLY,
+    SETTINGS_GOOGLECAST,
 ]
 
 export const ALL_DEFAULT_HIDE_UNAVAILABLE = false;
@@ -92,6 +95,7 @@ export const PHILIPSHUESYNCBOX_DEFAULT_TIMEOUT = 5;
 export const NANOLEAF_DEFAULT_TIMEOUT = 8;
 export const IKEADIRIGERA_DEFAULT_TIMEOUT = 3;
 export const SHELLY_DEFAULT_TIMEOUT = 5;
+export const GOOGLECAST_DEFAULT_TIMEOUT = 5;
 
 let _debug = false;
 

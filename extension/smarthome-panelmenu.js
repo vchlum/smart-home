@@ -89,7 +89,19 @@ export const SmartHomeUiType = {
     UP: 5,
     DOWN: 6,
     ACTIVATE: 7,
-    EXECUTE: 8
+    EXECUTE: 8,
+    PREVIOUS: 9,
+    PLAY_PAUSE: 10,
+    NEXT: 11,
+    VOLUME: 12
+};
+
+/* media buttons: themed icon and a text fallback if no icon pack is used */
+const MediaButtons = {
+    [SmartHomeUiType.PREVIOUS]: ['media-skip-backward-symbolic', '\u23EE'],
+    [SmartHomeUiType.NEXT]: ['media-skip-forward-symbolic', '\u23ED'],
+    'play': ['media-playback-start-symbolic', '\u25B6'],
+    'pause': ['media-playback-pause-symbolic', '\u23F8'],
 };
 
 export const SmartHomeMenuLevel = {
@@ -1347,6 +1359,27 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 );
             }
 
+            object = this._itemRefresher[uuid]['volume'];
+            if (object !== undefined) {
+                object.value = this._getGroupVolumeValue(ids);
+                object.visible = this._getGroupControllable(ids, 'volume');
+            }
+
+            object = this._itemRefresher[uuid]['button-play-pause'];
+            if (object !== undefined) {
+                this._setMediaButtonIcon(object, this._getGroupPlayingValue(ids) ? 'pause' : 'play');
+            }
+
+            object = this._itemRefresher[uuid]['button-previous'];
+            if (object !== undefined) {
+                object.visible = this._getGroupMediaSupported(ids, 'media_previous');
+            }
+
+            object = this._itemRefresher[uuid]['button-next'];
+            if (object !== undefined) {
+                object.visible = this._getGroupMediaSupported(ids, 'media_next');
+            }
+
             object = this._itemRefresher[uuid]['color_or_temp'];
             if (object !== undefined) {
                 object.forEach(o => {
@@ -1556,6 +1589,8 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
                 if (id !== '_all_' && this.data['groups'][id]['icon']) {
                     iconPath = `${this.mediaDir}/${this.data['groups'][id]['icon']}`;
+                } else if (id === '_all_' && this.data['config']?.['_all_']?.['icon']) {
+                    iconPath = `${this.mediaDir}/${this.data['config']['_all_']['icon']}`;
                 } else {
                     iconPath = `${this.mediaDir}/HueIcons/bulbGroup.svg`;
                 }
@@ -2186,6 +2221,8 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 icon = this._getIconByPath(`${this.mediaDir}/brightness-white.svg`);
             } else if (typeUi == SmartHomeUiType.POSITION) {
                 icon = this._getIconByPath(`${this.mediaDir}/blinds.svg`);
+            } else if (typeUi == SmartHomeUiType.VOLUME) {
+                icon = this._getGnomeIcon('audio-volume-high-symbolic');
             }
         }
 
@@ -2311,6 +2348,185 @@ export const SmartHomePanelMenu = GObject.registerClass({
     }
 
     /**
+     * Sets the icon (or the text fallback) of a media button.
+     *
+     * @method _setMediaButtonIcon
+     * @param {Object} button
+     * @param {String|Number} kind key of MediaButtons
+     * @private
+     */
+    _setMediaButtonIcon(button, kind) {
+        if (button.mediaKind === kind) {
+            return;
+        }
+        button.mediaKind = kind;
+
+        let [iconName, text] = MediaButtons[kind];
+        let child = button.get_child();
+
+        if (child instanceof St.Icon) {
+            child.gicon = Gio.ThemedIcon.new(iconName);
+        } else if (child instanceof St.Label) {
+            child.text = text;
+        }
+    }
+
+    /**
+     * Creates one media button (previous, play/pause, next).
+     *
+     * @method _createMediaButton
+     * @param {Enum} uiType
+     * @param {String|Number} kind key of MediaButtons
+     * @param {Enum} itemType
+     * @param {Enum} menuLevel
+     * @param {String} id
+     * @param {Array} ids
+     * @private
+     * @return {Object}
+     */
+    _createMediaButton(uiType, kind, itemType, menuLevel, id, ids) {
+        let signal;
+        let [iconName, text] = MediaButtons[kind];
+
+        let icon = this._getGnomeIcon(iconName);
+        if (! icon) {
+            icon = new St.Label();
+            icon.text = text;
+            icon.style = 'font-size:160%;';
+        }
+
+        let button = new St.Button({reactive: true, can_focus: true});
+        button.set_x_align(Clutter.ActorAlign.END);
+        button.set_x_expand(false);
+        button.set_child(icon);
+        button.mediaKind = kind;
+
+        button.set_track_hover(true);
+        signal = button.connect(
+            'notify::hover',
+            (object) => {
+                if (icon instanceof St.Icon) {
+                    let themeContext = St.ThemeContext.get_for_stage(global.stage);
+                    let size = IconSize * themeContext.scaleFactor * 0.8 * (object.hover ? 1.2 : 1);
+                    icon.set_size(size, size);
+                } else {
+                    icon.style = object.hover ? 'font-size:160%; font-weight:bold;' : 'font-size:160%;';
+                }
+            }
+        );
+        this._appendSignal(signal, button, menuLevel);
+
+        signal = button.connect(
+            'clicked',
+            this._menuHandler.bind(
+                this,
+                {
+                    'id': id,
+                    'ids': ids,
+                    'object': button,
+                    'itemType': itemType,
+                    'typeUi': uiType
+                }
+            )
+        );
+        this._appendSignal(signal, button, menuLevel);
+
+        return button;
+    }
+
+    /**
+     * Creates previous, play/pause and next buttons for menu item.
+     *
+     * @method _createMediaButtons
+     * @param {Enum} itemType
+     * @param {Enum} menuLevel
+     * @param {String} id
+     * @param {Array} ids
+     * @private
+     * @return {Array} [box, previous, playPause, next]
+     */
+    _createMediaButtons(itemType, menuLevel, id, ids) {
+        let itemBox = new St.BoxLayout();
+        itemBox.set_x_expand(false);
+        itemBox.set_x_align(Clutter.ActorAlign.END);
+        itemBox.set_style('spacing: 6px;');
+
+        let previous = this._createMediaButton(
+            SmartHomeUiType.PREVIOUS, SmartHomeUiType.PREVIOUS, itemType, menuLevel, id, ids
+        );
+        let playPause = this._createMediaButton(
+            SmartHomeUiType.PLAY_PAUSE,
+            this._getGroupPlayingValue(ids) ? 'pause' : 'play',
+            itemType, menuLevel, id, ids
+        );
+        let next = this._createMediaButton(
+            SmartHomeUiType.NEXT, SmartHomeUiType.NEXT, itemType, menuLevel, id, ids
+        );
+
+        previous.visible = this._getGroupMediaSupported(ids, 'media_previous');
+        next.visible = this._getGroupMediaSupported(ids, 'media_next');
+
+        itemBox.add_child(previous);
+        itemBox.add_child(playPause);
+        itemBox.add_child(next);
+
+        return [itemBox, previous, playPause, next];
+    }
+
+    /**
+     * Average volume of the devices with volume.
+     *
+     * @method _getGroupVolumeValue
+     * @param {Array} ids
+     * @private
+     * @return {Number}
+     */
+    _getGroupVolumeValue(ids) {
+        let values = ids
+            .map(i => this.data['devices'][i])
+            .filter(d => d?.['capabilities']?.includes('volume') && typeof d['volume'] === 'number')
+            .map(d => d['volume']);
+
+        if (values.length === 0) {
+            return 0;
+        }
+
+        return values.reduce((a, b) => a + b, 0) / values.length;
+    }
+
+    /**
+     * True if any of the media devices plays.
+     *
+     * @method _getGroupPlayingValue
+     * @param {Array} ids
+     * @private
+     * @return {Boolean}
+     */
+    _getGroupPlayingValue(ids) {
+        return ids.some(i =>
+            this.data['devices'][i]?.['capabilities']?.includes('media') &&
+            this.data['devices'][i]['playing']
+        );
+    }
+
+    /**
+     * True if any of the media devices supports the media command.
+     * A device that does not tell (undefined) supports it.
+     *
+     * @method _getGroupMediaSupported
+     * @param {Array} ids
+     * @param {String} key 'media_previous' or 'media_next'
+     * @private
+     * @return {Boolean}
+     */
+    _getGroupMediaSupported(ids, key) {
+        return ids.some(i =>
+            this.data['devices'][i]?.['capabilities']?.includes('media') &&
+            this.data['devices'][i][key] !== false
+        );
+    }
+
+    /**
      * Creates UI for one row of item menu.
      * 
      * @method _createDeviceItemUI
@@ -2335,11 +2551,13 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let position;
         let updown;
         let executer;
+        /* sliders of different kinds in one menu get an icon to tell them apart */
         let possiblyCreateMiniIcon = this._createGroupAll &&
             this.groups &&
             Object.keys(this.groups).includes('_all_') &&
-            this.groups['_all_']['capabilities'].includes('brightness') &&
-            this.groups['_all_']['capabilities'].includes('position');
+            ['brightness', 'position', 'volume'].filter(
+                c => this.groups['_all_']['capabilities'].includes(c)
+            ).length > 1;
 
         if (! ids) {
             ids = [id];
@@ -2408,6 +2626,26 @@ export const SmartHomePanelMenu = GObject.registerClass({
             this._itemRefresher[uuid]['position'] = position;
         }
 
+        if (capabilities.includes('volume') && itemType !== SmartHomeItemType.GROUP_ALL) {
+            let volume;
+            [sliderBox, volume] = this._createSlider(
+                itemType,
+                menuLevel,
+                SmartHomeUiType.VOLUME,
+                possiblyCreateMiniIcon,
+                id,
+                ids,
+                this._getGroupVolumeValue(ids),
+                null
+            );
+            itemBox.add_child(sliderBox);
+            if (objectType) {
+                this._menuObjects[objectType]['volume'] = sliderBox;
+            }
+
+            this._itemRefresher[uuid]['volume'] = volume;
+        }
+
         if (capabilities.includes('switch')) {
             [button, switcher] = this._createSwitch(
                 itemType,
@@ -2444,6 +2682,25 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
             this._itemRefresher[uuid]['button-up'] = updown.get_children()[0];
             this._itemRefresher[uuid]['button-down'] = updown.get_children()[1];
+        }
+
+        if (capabilities.includes('media') && itemType !== SmartHomeItemType.GROUP_ALL) {
+            let [mediaBox, previous, playPause, next] = this._createMediaButtons(
+                itemType,
+                menuLevel,
+                id,
+                ids
+            );
+            item.insert_child_at_index(
+                mediaBox,
+                item.get_children().length - (isSubmenu ? 1 : 0)
+            );
+            if (objectType) {
+                this._menuObjects[objectType]['media'] = mediaBox;
+            }
+            this._itemRefresher[uuid]['button-previous'] = previous;
+            this._itemRefresher[uuid]['button-play-pause'] = playPause;
+            this._itemRefresher[uuid]['button-next'] = next;
         }
 
         if (capabilities.includes('execute')) {
@@ -2915,6 +3172,10 @@ export const SmartHomePanelMenu = GObject.registerClass({
             object.remove_child(this._menuObjects[type]['executer']);
             this._menuObjects[type]['executer'].destroy();
         }
+        if (this._menuObjects[type]['media']) {
+            object.remove_child(this._menuObjects[type]['media']);
+            this._menuObjects[type]['media'].destroy();
+        }
         if (this._menuObjects[type]['brightness']) {
             itemBox.remove_child(this._menuObjects[type]['brightness']);
             this._menuObjects[type]['brightness'].destroy();
@@ -2923,13 +3184,19 @@ export const SmartHomePanelMenu = GObject.registerClass({
             itemBox.remove_child(this._menuObjects[type]['position']);
             this._menuObjects[type]['position'].destroy();
         }
+        if (this._menuObjects[type]['volume']) {
+            itemBox.remove_child(this._menuObjects[type]['volume']);
+            this._menuObjects[type]['volume'].destroy();
+        }
 
         this._menuObjects[type]['icon'] = null;
         this._menuObjects[type]['switch'] = null;
         this._menuObjects[type]['button-up-down'] = null;
         this._menuObjects[type]['executer'] = null;
+        this._menuObjects[type]['media'] = null;
         this._menuObjects[type]['brightness'] = null;
         this._menuObjects[type]['position'] = null;
+        this._menuObjects[type]['volume'] = null;
     }
 
     /**
@@ -3847,6 +4114,20 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 }
 
                 break;
+            case SmartHomeUiType.VOLUME:
+                value = object.value;
+
+                switch (itemType) {
+                    case SmartHomeItemType.SINGLE:
+                        this.volumeSingle?.(id, value);
+                        break;
+                    case SmartHomeItemType.GROUP_ALL:
+                    case SmartHomeItemType.GROUP_ANY:
+                        this.volumeGroup?.(id, ids, value);
+                        break;
+                }
+
+                break;
             case SmartHomeUiType.POSITION:
                 value = object.value;
 
@@ -3897,6 +4178,28 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 }
 
                 break;
+
+            case SmartHomeUiType.PREVIOUS:
+            case SmartHomeUiType.PLAY_PAUSE:
+            case SmartHomeUiType.NEXT: {
+                let action = {
+                    [SmartHomeUiType.PREVIOUS]: 'previous',
+                    [SmartHomeUiType.PLAY_PAUSE]: 'playPause',
+                    [SmartHomeUiType.NEXT]: 'next',
+                }[data['typeUi']];
+
+                switch (itemType) {
+                    case SmartHomeItemType.SINGLE:
+                        this[`${action}Single`]?.(id);
+                        break;
+                    case SmartHomeItemType.GROUP_ALL:
+                    case SmartHomeItemType.GROUP_ANY:
+                        this[`${action}Group`]?.(id, ids);
+                        break;
+                }
+
+                break;
+            }
 
             case SmartHomeUiType.EXECUTE:
                 switch (itemType) {

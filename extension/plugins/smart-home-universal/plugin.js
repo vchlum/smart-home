@@ -200,8 +200,14 @@ export const Plugin =  GObject.registerClass({
                 };
             }
 
-            if (! this.data['groups'][groupName]['icon'] && this._plugins[pluginID].data['groups'][id]['icon']) {
-                this.data['groups'][groupName]['icon'] = this._plugins[pluginID].data['groups'][id]['icon'];
+            let room = this.data['groups'][groupName];
+            let groupIcon = this._plugins[pluginID].data['groups'][id]['icon'];
+            if (groupIcon) {
+                if (this._plugins[pluginID].data['groups'][id]['icon-exclusive']) {
+                    room['exclusiveIcon'] = groupIcon;
+                } else if (! room['icon'] || room['icon'] === room['exclusiveIcon']) {
+                    room['icon'] = groupIcon;
+                }
             }
 
             if (this.data['groups'][groupName]['groupsIds'].indexOf(groupID) === -1) {
@@ -220,6 +226,8 @@ export const Plugin =  GObject.registerClass({
             }
 
         }
+
+        this._applyExclusiveIcons();
 
         for (let deviceID in this._plugins[pluginID].data['devices']) {
             if (this._plugins[pluginID].data['devices'][deviceID]['type'] !== 'device') {
@@ -274,6 +282,31 @@ export const Plugin =  GObject.registerClass({
             this._initialized[pluginID] = true;
             this._pluginRebuild[pluginID] = true;
             this.rebuildMenuDo();
+        }
+    }
+
+    /**
+     * An exclusive icon (e.g. the speaker of Google Cast) fits only a room
+     * made of groups of that one plugin. A room shared with other plugins
+     * keeps their icon or the default one.
+     *
+     * @method _applyExclusiveIcons
+     * @private
+     */
+    _applyExclusiveIcons() {
+        for (let groupName in this.data['groups']) {
+            let room = this.data['groups'][groupName];
+            if (! room['exclusiveIcon'] || ! room['groupsIds']) {
+                continue;
+            }
+
+            let plugins = new Set(room['groupsIds'].map(g => this._getParsedActionId(g)[0]));
+
+            if (plugins.size === 1) {
+                room['icon'] ??= room['exclusiveIcon'];
+            } else if (room['icon'] === room['exclusiveIcon']) {
+                delete room['icon'];
+            }
         }
     }
 
@@ -477,4 +510,71 @@ export const Plugin =  GObject.registerClass({
 
         this._plugins[origPluginID].sceneGroup ? this._plugins[origPluginID].sceneGroup(sceneID, origDeviceIDs) : null;
     };
+
+    /**
+     * Calls the group function once per merged plugin. A room may consist
+     * of more groups of one plugin; a toggle or a skip must not run more
+     * than once.
+     *
+     * @method _groupOncePerPlugin
+     * @param {String} id universal group id
+     * @param {Array} ids universal device ids
+     * @param {String} fnc name of the group function
+     * @param {Array} args additional arguments
+     * @private
+     */
+    _groupOncePerPlugin(id, ids, fnc, args = []) {
+        let called = new Set();
+
+        for (let i of this._getGroupIds(id)) {
+            let [pluginID, groupID] = this._getParsedActionId(i);
+
+            if (called.has(pluginID)) {
+                continue;
+            }
+            called.add(pluginID);
+
+            let origIds = this._getOrigPluginIds(pluginID, ids);
+            if (origIds.length > 0) {
+                this._plugins[pluginID][fnc]?.(groupID, origIds, ...args);
+            }
+        }
+    }
+
+    _single(id, fnc, args = []) {
+        let [pluginID, deviceID] = this._getParsedActionId(id);
+        this._plugins[pluginID]?.[fnc]?.(deviceID, ...args);
+    }
+
+    volumeSingle(id, value) {
+        this._single(id, 'volumeSingle', [value]);
+    }
+
+    volumeGroup(id, ids, value) {
+        this._groupOncePerPlugin(id, ids, 'volumeGroup', [value]);
+    }
+
+    playPauseSingle(id) {
+        this._single(id, 'playPauseSingle');
+    }
+
+    playPauseGroup(id, ids) {
+        this._groupOncePerPlugin(id, ids, 'playPauseGroup');
+    }
+
+    nextSingle(id) {
+        this._single(id, 'nextSingle');
+    }
+
+    nextGroup(id, ids) {
+        this._groupOncePerPlugin(id, ids, 'nextGroup');
+    }
+
+    previousSingle(id) {
+        this._single(id, 'previousSingle');
+    }
+
+    previousGroup(id, ids) {
+        this._groupOncePerPlugin(id, ids, 'previousGroup');
+    }
 });

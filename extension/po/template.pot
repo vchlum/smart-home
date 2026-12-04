@@ -478,3 +478,21 @@ msgstr ""
 
 msgid "Sort groups, devices and scenes in the menu alphabetically."
 msgstr ""
+
+msgid "Devices and speaker groups"
+msgstr ""
+
+msgid "Insert IP address and port of the device, then press 'Add'. A speaker group has its own port."
+msgstr ""
+
+msgid "Discovered, not added yet"
+msgstr ""
+
+msgid "Panel icon pack"
+msgstr ""
+
+msgid "system"
+msgstr ""
+
+msgid "HTTP API"
+msgstr ""

@@ -47,6 +47,8 @@ import * as PhilipsHueSyncboxApi from '../plugins/philipshue-syncbox/api.js';
 import * as NanoleafApi from '../plugins/nanoleaf/api.js';
 import * as IkeaDirigeraApi from '../plugins/ikea-dirigera/api.js';
 import * as ShellyApi from '../plugins/shelly/api.js';
+import * as GoogleCastApi from '../plugins/google-cast/api.js';
+import * as GoogleCastV2 from '../plugins/google-cast/castv2.js';
 import * as HueModel from '../screen-sync/huesync-model.js';
 import * as NanoleafModel from '../screen-sync/nanoleaf-model.js';
 import { isAvahiBrowseInstalled } from '../avahi.js';
@@ -82,15 +84,20 @@ export const PreferencesMain = GObject.registerClass({
         "showPowerConsumptionShelly",
         "comboIndicatorPositionShelly",
         "mergeUniversalShelly",
+        "hideUnavailableGoogleCast",
+        "comboIndicatorPositionGoogleCast",
+        "mergeUniversalGoogleCast",
         "nanoleafRows",
         "ikeaDirigeraRows",
         "shellyRows",
+        "googleCastRows",
         'homeAssistantDiscoverIcon',
         'philipsHueBridgeDiscoverIcon',
         'philipsHueSyncboxDiscoverIcon',
         'nanoleafDiscoverIcon',
         'ikeaDirigeraDiscoverIcon',
         'shellyDiscoverIcon',
+        'googleCastDiscoverIcon',
         "discoverDevices",
     ],
 }, class PreferencesMain extends Adw.NavigationPage {
@@ -121,7 +128,14 @@ export const PreferencesMain = GObject.registerClass({
             widget.addDialogShelly();
         });
 
+        klass.install_action('add-device-google-cast.run', null, (widget, actionName, parameter) => {
+            widget.addDialogGoogleCast();
+        });
+
         klass.install_action('discover.run', null, (widget, actionName, parameter) => {
+            /* Google Cast does its own mDNS queries, it needs no avahi */
+            widget.discoverGoogleCast();
+
             if (isAvahiBrowseInstalled()) {
                 widget.discoverAll();
 
@@ -131,7 +145,8 @@ export const PreferencesMain = GObject.registerClass({
                     widget._philipsHueSyncboxDiscoverIcon.visible ||
                     widget._nanoleafDiscoverIcon.visible ||
                     widget._ikeaDirigeraDiscoverIcon.visible ||
-                    widget._shellyDiscoverIcon.visible
+                    widget._shellyDiscoverIcon.visible ||
+                    widget._googleCastDiscoverIcon.visible
 
                 ) {
                     widget._discoverDevices.subtitle = _("Sections above with discovered devices have been marked with a star.");
@@ -162,7 +177,15 @@ export const PreferencesMain = GObject.registerClass({
             this._discoverDevices.subtitle = "";
         }
 
+        /* cancel functions of running Google Cast discoveries and connection checks */
+        this._googleCastJobs = new Set();
+
         this.connect('destroy', () => {
+            for (let cancel of [...this._googleCastJobs]) {
+                cancel();
+            }
+            this._googleCastJobs.clear();
+
             if (this._intensityNanoleafTimer !== undefined) {
                 GLib.Source.remove(this._intensityNanoleafTimer);
                 this._intensityNanoleafTimer = undefined;
@@ -301,6 +324,15 @@ export const PreferencesMain = GObject.registerClass({
         } else {
             this._mergeUniversalShelly.active = false;
         }
+
+        let googleCastGeneral = this._settingsLoaded[Utils.SETTINGS_GOOGLECAST]['_general_'] ?? {};
+        this._hideUnavailableGoogleCast.active = googleCastGeneral['hide-unavailable'] !== undefined ?
+            googleCastGeneral['hide-unavailable'] === 'true' :
+            Utils.ALL_DEFAULT_HIDE_UNAVAILABLE;
+        this._comboIndicatorPositionGoogleCast.selected = googleCastGeneral['indicator-position'] !== undefined ?
+            Number(googleCastGeneral['indicator-position']) :
+            1;
+        this._mergeUniversalGoogleCast.active = Object.keys(universalPluginSettings).includes(Utils.SETTINGS_GOOGLECAST);
     }
 
     _panelIconPackSelected(object) {
@@ -541,6 +573,79 @@ export const PreferencesMain = GObject.registerClass({
         );
     }
 
+    /**
+     * Writes one general setting of a plugin (skipped when unchanged).
+     *
+     * @method _writeGeneralSetting
+     * @param {String} pluginName
+     * @param {String} key
+     * @param {String} value
+     */
+    _writeGeneralSetting(pluginName, key, value) {
+        let pluginSettings = this._settings.get_value(pluginName).deep_unpack();
+
+        if (! pluginSettings['_general_']) {
+            pluginSettings['_general_'] = {};
+        }
+
+        if (pluginSettings['_general_'][key] === value) {
+            return;
+        }
+
+        pluginSettings['_general_'][key] = value;
+
+        this._settings.set_value(
+            pluginName,
+            new GLib.Variant(
+                Utils.SETTINGS_PLUGIN_TYPE,
+                pluginSettings
+            )
+        );
+    }
+
+    /**
+     * Merges/separates the plugin into/from the universal menu.
+     *
+     * @method _setMergeUniversal
+     * @param {String} pluginName
+     * @param {Boolean} merge
+     */
+    _setMergeUniversal(pluginName, merge) {
+        let universalPluginSettings = this._settings.get_value(
+            Utils.SETTINGS_SMARTHOME_UNIVERSAL
+        ).deep_unpack();
+
+        if (Object.keys(universalPluginSettings).includes(pluginName) === merge) {
+            return;
+        }
+
+        if (merge) {
+            universalPluginSettings[pluginName] = {};
+        } else {
+            delete(universalPluginSettings[pluginName]);
+        }
+
+        this._settings.set_value(
+            Utils.SETTINGS_SMARTHOME_UNIVERSAL,
+            new GLib.Variant(
+                Utils.SETTINGS_PLUGIN_TYPE,
+                universalPluginSettings
+            )
+        );
+    }
+
+    _hideUnavailableGoogleCastSwitched(object) {
+        this._writeGeneralSetting(Utils.SETTINGS_GOOGLECAST, 'hide-unavailable', String(object.active));
+    }
+
+    _indicatorPositionGoogleCastSelected(object) {
+        this._writeGeneralSetting(Utils.SETTINGS_GOOGLECAST, 'indicator-position', String(object.selected));
+    }
+
+    _mergeUniversalGoogleCastSwitched(object) {
+        this._setMergeUniversal(Utils.SETTINGS_GOOGLECAST, object.active);
+    }
+
     _debugSwitched(object) {
         this._settings.set_boolean(
             Utils.SETTINGS_DEBUG,
@@ -654,6 +759,7 @@ export const PreferencesMain = GObject.registerClass({
             const { SmartHomeNanoleaf } = await import('./prefs_nanoleaf.js');
             const { SmartHomeIkeaDirigera } = await import('./prefs_ikea-dirigera.js');
             const { SmartHomeShelly } = await import('./prefs_shelly.js');
+            const { SmartHomeGoogleCast } = await import('./prefs_google-cast.js');
 
             GObject.type_ensure(SmartHomeDeviceRow);
             GObject.type_ensure(SmartHomePhilipsHueBridge);
@@ -662,6 +768,7 @@ export const PreferencesMain = GObject.registerClass({
             GObject.type_ensure(SmartHomeNanoleaf);
             GObject.type_ensure(SmartHomeIkeaDirigera);
             GObject.type_ensure(SmartHomeShelly);
+            GObject.type_ensure(SmartHomeGoogleCast);
 
             let deviceSettings = this._settingsLoaded[pluginName][id];
             let addDialog = this._checkForAddDialog(pluginName, deviceSettings);
@@ -703,11 +810,22 @@ export const PreferencesMain = GObject.registerClass({
                     devicePage = new SmartHomeShelly(pluginID, id, this._settings);
                     break;
 
+                case Utils.SETTINGS_GOOGLECAST:
+                    rowsObject = this._googleCastRows;
+                    devicePage = new SmartHomeGoogleCast(pluginID, id, this._settings);
+                    break;
+
                 default:
                     return;
             }
 
-            this._removeTmpRow(rowsObject, deviceRow.pluginName, deviceRow.ip);
+            this._removeTmpRow(
+                rowsObject,
+                deviceRow.pluginName,
+                deviceRow.ip,
+                /* a speaker group shares the IP address with a device */
+                pluginName === Utils.SETTINGS_GOOGLECAST ? deviceRow.port : undefined
+            );
 
             this._rows[pluginID] = deviceRow;
             this._rows[pluginID].connect(
@@ -799,11 +917,21 @@ export const PreferencesMain = GObject.registerClass({
                     rowsObject = this._shellyRows;
                     break;
 
+                case Utils.SETTINGS_GOOGLECAST:
+                    rowsObject = this._googleCastRows;
+                    break;
+
                 default:
                     return;
             }
 
-            this._removeTmpRow(rowsObject, deviceRow.pluginName, deviceRow.ip);
+            this._removeTmpRow(
+                rowsObject,
+                deviceRow.pluginName,
+                deviceRow.ip,
+                /* a speaker group shares the IP address with a device */
+                pluginName === Utils.SETTINGS_GOOGLECAST ? deviceRow.port : undefined
+            );
 
             this._rows[pluginID] = deviceRow;
             this._rows[pluginID].connect(
@@ -820,11 +948,15 @@ export const PreferencesMain = GObject.registerClass({
         }
     }
 
-    _removeTmpRow(rowsObject, pluginName, ip) {
+    _removeTmpRow(rowsObject, pluginName, ip, port = undefined) {
         for (let pluginID in this._rows) {
             let existingRow = this._rows[pluginID];
 
             if (Object.keys(this._pages).includes(pluginID)) {
+                continue;
+            }
+
+            if (port !== undefined && Number(existingRow.port) !== Number(port)) {
                 continue;
             }
 
@@ -857,6 +989,9 @@ export const PreferencesMain = GObject.registerClass({
                     break;
                 case Utils.SETTINGS_SHELLY:
                     addDialog = this.addDialogShelly;
+                    break;
+                case Utils.SETTINGS_GOOGLECAST:
+                    addDialog = this.addDialogGoogleCast;
                     break;
                 default:
                     break;
@@ -899,6 +1034,7 @@ export const PreferencesMain = GObject.registerClass({
                 }
                 break;
             case Utils.SETTINGS_SHELLY:
+            case Utils.SETTINGS_GOOGLECAST:
                 if (deviceSettings['access'] !== undefined && deviceSettings['access'] === 'true') {
                     hasAccess = true;
                 }
@@ -1012,6 +1148,21 @@ export const PreferencesMain = GObject.registerClass({
             _("Username (use 'admin' for Gen 2+)"),
             _("Password (leave empty if not set)")
         );
+        add.present(this);
+    }
+
+    addDialogGoogleCast(ipAddress = null, port = null) {
+        let add = new SmartHomeAddDevice.SmartHomeAddDevice(
+            "Google Cast",
+            _("Insert IP address and port of the device, then press 'Add'. A speaker group has its own port."),
+            ipAddress
+        );
+        add.connect(
+            'ipAdded',
+            this._addDialogGoogleCastCallback.bind(this)
+        );
+
+        add.showPortDefault(port ? port : GoogleCastV2.DEFAULT_PORT);
         add.present(this);
     }
 
@@ -1420,6 +1571,104 @@ export const PreferencesMain = GObject.registerClass({
         object.close();
     }
 
+    _addDialogGoogleCastCallback(object) {
+        let ip = object.ip;
+        let port = Number(object.port) || GoogleCastV2.DEFAULT_PORT;
+
+        for (let id in this._settingsLoaded[Utils.SETTINGS_GOOGLECAST]) {
+            let s = this._settingsLoaded[Utils.SETTINGS_GOOGLECAST][id];
+            if (s['ip'] === ip && Number(s['port']) === port) {
+                let toast = Adw.Toast.new(_("IP address already registered."));
+                toast.set_timeout(3);
+                this.get_root().add_toast(toast);
+                return;
+            }
+        }
+
+        object.close();
+
+        /* the cast UUID keeps the device identified if its IP address changes */
+        this._runGoogleCastDiscovery((discovery) => {
+            let info = Object.values(discovery.discoveredDevices).find(
+                d => d['ip'] === ip && d['port'] === port
+            );
+            this._addGoogleCastVerify(ip, port, info);
+        });
+    }
+
+    /**
+     * Connects to the cast device and stores it once it answers.
+     *
+     * @method _addGoogleCastVerify
+     * @param {String} ip
+     * @param {Number} port
+     * @param {Object} info discovered {id, name, model} or null
+     * @private
+     */
+    _addGoogleCastVerify(ip, port, info) {
+        let id = info ? info['id'] : GoogleCastV2.fallbackId(ip, port);
+        let device = new GoogleCastApi.CastDevice({id: id, ip: ip, port: port});
+        let done = false;
+        let timer = null;
+        let signals = [];
+
+        /* stops the check: the timer and the connection must not outlive the page */
+        const cancel = () => {
+            done = true;
+            this._googleCastJobs.delete(cancel);
+
+            if (timer) {
+                GLib.Source.remove(timer);
+                timer = null;
+            }
+
+            signals.forEach(signal => device.disconnect(signal));
+            signals = [];
+            device.disconnectDevice();
+        };
+
+        const finish = (ok) => {
+            if (done) {
+                return;
+            }
+            cancel();
+
+            if (! ok) {
+                let toast = Adw.Toast.new(_("Failed to connect to the device."));
+                toast.set_timeout(3);
+                this.get_root().add_toast(toast);
+                return;
+            }
+
+            this._settingsLoaded[Utils.SETTINGS_GOOGLECAST][id] = {
+                'ip': ip,
+                'port': String(port),
+                'name': info ? info['name'] : ip,
+                'model': info ? info['model'] : '',
+                'group': 'Google Cast',
+                'access': 'true'
+            };
+
+            let toast = Adw.Toast.new(_("Connected"));
+            toast.set_timeout(3);
+            this.get_root().add_toast(toast);
+
+            this.writeSettings();
+        };
+
+        signals.push(device.connect('status', () => finish(true)));
+        signals.push(device.connect('connection-problem', () => finish(false)));
+        this._googleCastJobs.add(cancel);
+
+        timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Utils.GOOGLECAST_DEFAULT_TIMEOUT * 2, () => {
+            timer = null;
+            finish(false);
+            return GLib.SOURCE_REMOVE;
+        });
+
+        device.connectDevice();
+    }
+
     discoverAll() {
         try {
             let discoveryHomeAssistant = new HomeAssistantApi.DiscoveryHomeAssistant();
@@ -1621,6 +1870,77 @@ export const PreferencesMain = GObject.registerClass({
                 id,
                 pluginName,
                 { 'ip': ip, 'name': discovered[ip]['hostname'], 'access': 'false' }
+            );
+        }
+    }
+
+    /**
+     * Runs a Google Cast discovery that is cancelled with the page.
+     *
+     * @method _runGoogleCastDiscovery
+     * @param {Function} callback called with the finished discovery
+     * @private
+     */
+    _runGoogleCastDiscovery(callback) {
+        let discovery = new GoogleCastApi.DiscoveryGoogleCast();
+        let signal;
+
+        const cancel = () => {
+            discovery.disconnect(signal);
+            discovery.cancel();
+            this._googleCastJobs.delete(cancel);
+        };
+
+        signal = discovery.connect('discoverFinished', () => {
+            discovery.disconnect(signal);
+            this._googleCastJobs.delete(cancel);
+            callback(discovery);
+        });
+
+        this._googleCastJobs.add(cancel);
+        discovery.discover();
+    }
+
+    discoverGoogleCast() {
+        this._runGoogleCastDiscovery(this._discoverGoogleCastCallback.bind(this));
+    }
+
+    async _discoverGoogleCastCallback(object) {
+        let pluginName = Utils.SETTINGS_GOOGLECAST;
+        let discovered = object.discoveredDevices;
+
+        for (let id in discovered) {
+            let ip = discovered[id]['ip'];
+            let port = discovered[id]['port'];
+
+            if (this._settingsLoaded[pluginName][id]) {
+                continue;
+            }
+
+            let found = false;
+            for (let i in this._rows) {
+                if (this._rows[i].pluginName === pluginName &&
+                    this._rows[i].ip === ip &&
+                    Number(this._rows[i].port) === port) {
+
+                    found = true;
+                    break;
+                }
+            }
+            if (found) { continue; }
+
+            this._googleCastDiscoverIcon.visible = true;
+            this._discoverDevices.subtitle = _("Sections above with discovered devices have been marked with a star.");
+
+            await this.createDeviceTmpUI(
+                id,
+                pluginName,
+                {
+                    'ip': ip,
+                    'port': port,
+                    'name': discovered[id]['name'],
+                    'access': 'false'
+                }
             );
         }
     }

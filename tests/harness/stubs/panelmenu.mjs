@@ -13,5 +13,7 @@ export class SmartHomePanelMenu {
     writeSettingsMiscellaneous(d) { this._misc = d; }
     dataReady() { this.dataReadyCount++; }
     connectionClosed() {}
+    rediscoverDeviceIp() {}
+    cancelPendingRebuild() {}
     destroy() {}
 }

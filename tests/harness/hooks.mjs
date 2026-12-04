@@ -16,6 +16,7 @@ const OVERRIDES = new Map([
     ['plugins/philipshue-desktopsync/sync-music.js', 'streamers.mjs'],
     ['plugins/philipshue-desktopsync/sync-screen.js', 'streamers.mjs'],
     ['screen-sync/media-watcher.js', 'media-watcher.mjs'],
+    ['plugins/google-cast/api.js', 'google-cast-api.mjs'],
 ]);
 
 export async function resolve(specifier, context, nextResolve) {

@@ -486,3 +486,21 @@ msgstr "Seřadit podle jména"
 
 msgid "Sort groups, devices and scenes in the menu alphabetically."
 msgstr "Seřadit skupiny, zařízení a scény v nabídce podle abecedy."
+
+msgid "Devices and speaker groups"
+msgstr "Zařízení a skupiny reproduktorů"
+
+msgid "Insert IP address and port of the device, then press 'Add'. A speaker group has its own port."
+msgstr "Vložte IP adresu a port zařízení a stiskněte 'Přidat'. Skupina reproduktorů má vlastní port."
+
+msgid "Discovered, not added yet"
+msgstr "Nalezeno, zatím nepřidáno"
+
+msgid "Panel icon pack"
+msgstr "Sada ikon na panelu"
+
+msgid "system"
+msgstr "systémová"
+
+msgid "HTTP API"
+msgstr "HTTP API"

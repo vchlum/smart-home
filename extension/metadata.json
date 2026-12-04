@@ -2,7 +2,7 @@
     "uuid": "smart-home@chlumskyvaclav.gmail.com",
     "settings-schema": "org.gnome.shell.extensions.smart-home",
     "name": "Smart Home",
-    "description": "With this extension, you can control miscellaneous smart devices on your local network:\n * Home Assistant (lights, plugs, covers, scenes)\n * Philips Hue (Bridge, Syncbox, sync screen, sync music)\n * Nanoleaf devices (lights, scenes, sync screen)\n * Ikea Dirigera (lights, plugs, covers)\n * Shelly devices (lights, plugs, covers)\n * REST API available\nPlease, report issues or bugs on GitHub.",
+    "description": "With this extension, you can control miscellaneous smart devices on your local network:\n * Home Assistant (lights, plugs, covers, scenes)\n * Philips Hue (Bridge, Syncbox, sync screen, sync music)\n * Google Cast devices (play/pause, previous/next, volume)\n * Nanoleaf devices (lights, scenes, sync screen)\n * Ikea Dirigera (lights, plugs, covers)\n * Shelly devices (lights, plugs, covers)\n * REST API available\nPlease, report issues or bugs on GitHub.",
     "version": 33,
     "original-author": "chlumskyvaclav@gmail.com",
     "donations": {

@@ -36,6 +36,7 @@
 import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
+import * as Utils from '../utils.js';
 
 /**
  * Row for device - like a plugin row in the main prefs window.
@@ -54,6 +55,7 @@ export const SmartHomeDeviceRow = GObject.registerClass({
     Template: 'resource:///org/gnome/Shell/Extensions/smart-home/ui/prefs_device_row.ui',
     InternalChildren: [
         "buttonTrash",
+        "starIcon",
     ],
     Signals: {
         'trashMe': {},
@@ -82,6 +84,9 @@ export const SmartHomeDeviceRow = GObject.registerClass({
         this.subtitle = deviceSettings['ip'];
         this._addDialog = addDialog;
         this._contextDialog = context;
+
+        /* a discovered Google Cast device that has not been added yet */
+        this._starIcon.visible = pluginName === Utils.SETTINGS_GOOGLECAST && !!addDialog;
 
         if (addDialog) {
             this.action_name = 'add-device.run';

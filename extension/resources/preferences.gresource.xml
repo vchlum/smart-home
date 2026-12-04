@@ -14,5 +14,6 @@
 		<file compressed="true" preprocess="xml-stripblanks">ui/prefs_ikea-dirigera.ui</file>
 		<file compressed="true" preprocess="xml-stripblanks">ui/prefs_nanoleaf.ui</file>
 		<file compressed="true" preprocess="xml-stripblanks">ui/prefs_shelly.ui</file>
+		<file compressed="true" preprocess="xml-stripblanks">ui/prefs_google-cast.ui</file>
 	</gresource>
 </gresources>
