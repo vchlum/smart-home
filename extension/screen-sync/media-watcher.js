@@ -79,6 +79,7 @@ export class MediaWatcher {
         this._cancel = null;
         this._mixer = null;
         this._audioTimer = 0;
+        this._mixerWaitFinish = null;   /* ends the wait in _mixerReady() */
         this._lastSignal = '';          /* last detection state that was logged */
     }
 
@@ -179,32 +180,38 @@ export class MediaWatcher {
             /* no session bus answer: nothing is playing as far as we can tell */
         }
         await this._mixerReady();
+        if (!this._bus) {
+            return;     /* destroyed meanwhile */
+        }
         this._gate.reset(this.playing, this._now());
     }
 
     /** wait (at most 1.5 s) until the sound server connection is ready, so active is right from the start */
     _mixerReady() {
-        if (!this._mixer || this._mixer.get_state() === Gvc.MixerControlState.READY) {
+        const mixer = this._mixer;
+        if (!mixer || mixer.get_state() === Gvc.MixerControlState.READY) {
             return Promise.resolve();
         }
         return new Promise((resolve) => {
-            let done = false;
+            let sig = 0;
+            let timer = 0;
+            /* also called by destroy(), so neither the timer nor the signal outlives the watcher */
             const finish = () => {
-                if (!done) {
-                    done = true;
-                    if (sig) {
-                        this._mixer?.disconnect(sig);
-                    }
-                    GLib.Source.remove(timer);
-                    resolve();
+                if (this._mixerWaitFinish !== finish) {
+                    return;
                 }
+                this._mixerWaitFinish = null;
+                mixer.disconnect(sig);
+                GLib.Source.remove(timer);
+                resolve();
             };
-            const sig = this._mixer.connect('state-changed', () => {
-                if (this._mixer.get_state() !== Gvc.MixerControlState.CONNECTING) {
+            this._mixerWaitFinish = finish;
+            sig = mixer.connect('state-changed', () => {
+                if (mixer.get_state() !== Gvc.MixerControlState.CONNECTING) {
                     finish();
                 }
             });
-            const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
                 finish();
                 return GLib.SOURCE_REMOVE;
             });
@@ -274,6 +281,7 @@ export class MediaWatcher {
      * @method destroy
      */
     destroy() {
+        this._mixerWaitFinish?.();
         if (this._timer) {
             GLib.Source.remove(this._timer);
             this._timer = 0;
