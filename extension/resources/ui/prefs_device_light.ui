@@ -59,11 +59,16 @@
     </child>
 
     <child>
-      <object class="GtkColorButton" id="deviceColor">
+      <object class="GtkColorDialogButton" id="deviceColor">
+        <property name="dialog">
+          <object class="GtkColorDialog">
+            <property name="with-alpha">False</property>
+          </object>
+        </property>
         <property name="halign">end</property>
         <property name="margin-top">15%</property>
         <property name="margin-bottom">15%</property>
-        <signal name="color-set" handler="_deviceColorChanged" swapped="no"/>
+        <signal name="notify::rgba" handler="_deviceColorChanged" swapped="no"/>
       </object>
     </child>
 

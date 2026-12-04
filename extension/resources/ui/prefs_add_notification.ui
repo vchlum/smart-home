@@ -91,7 +91,12 @@
                             </child>
 
                             <child>
-                              <object class="GtkColorButton" id="color">
+                              <object class="GtkColorDialogButton" id="color">
+                                <property name="dialog">
+                                  <object class="GtkColorDialog">
+                                    <property name="with-alpha">False</property>
+                                  </object>
+                                </property>
                                 <property name="halign">end</property>
                                 <property name="margin-top">15%</property>
                                 <property name="margin-bottom">15%</property>

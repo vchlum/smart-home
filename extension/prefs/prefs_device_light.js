@@ -112,7 +112,9 @@ export const SmartHomeDeviceLight = GObject.registerClass({
             color.green = state['color']['green'] / 255;
             color.blue = state['color']['blue'] / 255;
             color.alpha = 1.0;
+            this._settingColor = true;
             this._deviceColor.rgba = color;
+            this._settingColor = false;
         }
 
         if (state['reTitle'] !== undefined) {
@@ -146,6 +148,9 @@ export const SmartHomeDeviceLight = GObject.registerClass({
     }
 
     _deviceColorChanged(object) {
+        if (this._settingColor) {
+            return;
+        }
         this._deviceSwitch.active = true;
         this._saveChange();
     }
