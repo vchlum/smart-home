@@ -43,15 +43,20 @@ import * as CastV2 from './castv2.js';
 const GROUP_ICON = 'volume.svg';
 
 /**
- * Speakers get the music icon, everything else (TVs, dongles) the movie icon.
+ * Speaker groups get the speakers icon, speakers the speaker icon,
+ * everything else (TVs, dongles) the movie icon.
  *
  * @method iconForModel
  * @param {String} model the 'md' TXT record, e.g. "Chromecast", "Google Nest Mini"
  * @return {String} icon path relative to the media directory
  */
-function iconForModel(model) {
-    if (/home|nest mini|nest audio|nest wifi|audio|speaker|group/i.test(model ?? '')) {
-        return 'HueIcons/otherMusic.svg';
+export function iconForModel(model) {
+    if (/group/i.test(model ?? '')) {
+        return 'speakers-group.svg';
+    }
+
+    if (/home|nest mini|nest audio|nest wifi|audio|speaker/i.test(model ?? '')) {
+        return 'speaker.svg';
     }
 
     return 'HueIcons/otherWatchingMovie.svg';

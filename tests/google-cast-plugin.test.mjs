@@ -7,7 +7,7 @@ import {register} from 'node:module';
 
 register('./harness/hooks.mjs', import.meta.url);
 
-const {Plugin} = await import('../extension/plugins/google-cast/plugin.js');
+const {Plugin, iconForModel} = await import('../extension/plugins/google-cast/plugin.js');
 const {devices, discoveries} = await import('./harness/stubs/google-cast-api.mjs');
 
 const MEDIA_APP = {displayName: 'Spotify', statusText: 'Casting', sessionId: 's', transportId: 't', hasMedia: true};
@@ -282,4 +282,11 @@ test('room volume: members get the level directly, the group is left out; alone 
 
     plugin.volumeGroup('House', ['home', 'tv'], 0.2);
     assert.deepEqual(home.commands, ['connect', 'volume:0.2'], 'members not in the room -> the group volume is used');
+});
+
+test('icons: speaker group, speaker, other cast devices', () => {
+    assert.equal(iconForModel('Google Cast Group'), 'speakers-group.svg');
+    assert.equal(iconForModel('Google Nest Mini'), 'speaker.svg');
+    assert.equal(iconForModel('Chromecast'), 'HueIcons/otherWatchingMovie.svg');
+    assert.equal(iconForModel(undefined), 'HueIcons/otherWatchingMovie.svg');
 });
