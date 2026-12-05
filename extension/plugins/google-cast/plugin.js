@@ -237,7 +237,7 @@ export const Plugin =  GObject.registerClass({
                 'media_previous': CastV2.supports(device.media, CastV2.COMMAND_QUEUE_PREV),
                 'media_next': CastV2.supports(device.media, CastV2.COMMAND_QUEUE_NEXT),
                 'volume': device.receiver.muted ? 0 : device.receiver.volume,
-                'subname': CastV2.describe(device.receiver.app, device.media),
+                'subname': this._describe(id),
             };
         }
     }
@@ -378,6 +378,52 @@ export const Plugin =  GObject.registerClass({
     destroy() {
         this.clearInstance();
         super.destroy();
+    }
+
+    /**
+     * What a device plays. A speaker playing within a speaker group knows
+     * only the status text from the time the group started casting,
+     * the group knows the current track.
+     *
+     * @method _describe
+     * @param {String} id
+     * @private
+     * @return {String}
+     */
+    _describe(id) {
+        let device = this._devices[id];
+        let app = device.receiver.app;
+
+        if (app && ! device.media) {
+            let leader = this._playingGroupOf(id);
+            if (leader) {
+                return CastV2.describe(leader.receiver.app, leader.media);
+            }
+        }
+
+        return CastV2.describe(app, device.media);
+    }
+
+    /**
+     * Speaker group with media that the device is a member of.
+     *
+     * @method _playingGroupOf
+     * @param {String} id
+     * @private
+     * @return {Object|null} CastDevice
+     */
+    _playingGroupOf(id) {
+        let own = CastV2.normalizeId(id);
+
+        for (let groupId in this._devices) {
+            let group = this._devices[groupId];
+            if (groupId !== id && group.media && group.receiver?.app &&
+                this._groupMembers(groupId).includes(own)) {
+                return group;
+            }
+        }
+
+        return null;
     }
 
     /**

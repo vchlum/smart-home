@@ -290,3 +290,18 @@ test('icons: speaker group, speaker, other cast devices', () => {
     assert.equal(iconForModel('Chromecast'), 'HueIcons/otherWatchingMovie.svg');
     assert.equal(iconForModel(undefined), 'HueIcons/otherWatchingMovie.svg');
 });
+
+test('speaker group casting: members show the track of the group, not their stale status text', () => {
+    const {plugin, kitchen, study, home, tv} = setupGroup();
+    const stale = {...MEDIA_APP, statusText: 'Casting: Old Song', hasMedia: false, transportId: ''};
+    home.report({volume: 0.1, app: MEDIA_APP}, {...playing(1), title: 'New Song', artist: 'Band'});
+    kitchen.report({volume: 0.1, app: stale});
+    study.report({volume: 0.1});
+    tv.report({volume: 0.3, app: stale});
+
+    const label = plugin.data['devices']['home']['subname'];
+    assert.equal(label, 'Spotify: New Song – Band');
+    assert.equal(plugin.data['devices']['b55e21c2d5e5a471623ea57f6e5fb024']['subname'], label, 'member follows the group');
+    assert.equal(plugin.data['devices']['21984d3cc59675d4b9705827f4c40c58']['subname'], '', 'idle member stays empty');
+    assert.equal(plugin.data['devices']['tv']['subname'], 'Casting: Old Song', 'not a member: own status');
+});
