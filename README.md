@@ -1,5 +1,5 @@
 # Smart Home
-![screenshot](https://github.com/vchlum/smart-home/blob/main/screenshot.png)
+![screenshot](screenshot.png)
 
 ## Gnome Shell extension
 Smart Home is a Gnome Shell extension allowing to control multiple smart devices like Home Assistant, Philips Hue bridge, Philips Hue syncbox,  Google Cast devices, Ikea Dirigera, Nanoleaf devices, and Shelly devices. The extension requires local network connection.
