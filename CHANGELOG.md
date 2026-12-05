@@ -4,6 +4,7 @@
  * Philips Hue desktop sync: robust black bar detection (noise, logos, subtitles), the previous detector stays selectable
  * Philips Hue desktop sync: a failed DTLS handshake is retried and reported instead of leaving a stream that shows nothing
  * fix DTLS handshake retry failing with "stream has a pending operation"
+ * get rid of Shexli warnings: EGO-A-001 and EGO-P-007
 ## Version 33
  * Philips Hue smooth sync screen (thx dhiegosilva)
  * Nanoleaf smooth sync screen (thx dhiegosilva)

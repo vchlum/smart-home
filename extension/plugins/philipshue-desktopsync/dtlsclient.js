@@ -37,13 +37,34 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as hashing from '../../crypto/hashing.js';
 import * as gcm from '../../crypto/gcm.js';
 
 /* https://tools.ietf.org/html/rfc6347#section-4.3.2 */
 
 const DTLS_MASTER_SECRET_LENGTH = 48;
 const HANDSHAKE_RETRY_GAP_MS = 50;     /* between cancelling a handshake write and sending it again */
+
+function hexToBytes(hex) {
+    const bytes = [];
+    for (let i = 0; i < hex.length; i += 2) {
+        bytes.push(parseInt(hex.substr(i, 2), 16));
+    }
+    return bytes;
+}
+
+function toGBytes(byteArray) {
+    return new GLib.Bytes(Uint8Array.from(byteArray));
+}
+
+/* SHA-256 of an array of bytes, as an array of bytes */
+function sha256(data) {
+    return hexToBytes(GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, toGBytes(data)));
+}
+
+/* HMAC-SHA256 of an array of bytes, as an array of bytes */
+function hmacSha256(key, data) {
+    return hexToBytes(GLib.compute_hmac_for_bytes(GLib.ChecksumType.SHA256, toGBytes(key), toGBytes(data)));
+}
 
 const handshakeType = {
     HELLO_REQUEST: 0,
@@ -607,15 +628,13 @@ export const DTLSClient =  GObject.registerClass({
     P_hash(secret, seed) {
         let res = [];
 
-        hashing.hashing.hmac_hash = hashing.hashing.sha256;
-
         /* Ai is A1 for now */
-        let Ai = hashing.hashing.HMAC(secret, seed);
+        let Ai = hmacSha256(secret, seed);
 
         while(res.length < DTLS_MASTER_SECRET_LENGTH) {
-            res = res.concat(hashing.hashing.HMAC(secret, Ai.concat(seed)));
+            res = res.concat(hmacSha256(secret, Ai.concat(seed)));
 
-            Ai = hashing.hashing.HMAC(secret, Ai);
+            Ai = hmacSha256(secret, Ai);
         }
 
         let a = [];
@@ -693,7 +712,7 @@ export const DTLSClient =  GObject.registerClass({
         let finishMsg = this.PRF(
             this._masterSecret,
             "client finished",
-            hashing.hashing.sha256.hash(handshakeMsg)
+            sha256(handshakeMsg)
         );
 
         handshakeBody = finishMsg.slice(0,12);

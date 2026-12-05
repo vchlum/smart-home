@@ -38,7 +38,6 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
 import * as Avahi from '../../avahi.js';
-import * as hashing from '../../crypto/hashing.js';
 
 export const DiscoveryShelly = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryShelly',
@@ -272,28 +271,7 @@ export const ShellyDevice =  GObject.registerClass({
     }
 
     hashSHA256(input) {
-        let tmp = [];
-        let output = "";
-
-        let encoder = new TextEncoder();
-        const byteArray = encoder.encode(input);
-
-        for (let i in byteArray) {
-            tmp.push(byteArray[i]);
-        }
-
-        const hash = hashing.hashing.sha256.hash(tmp)
-
-        for (let i in hash) {
-            let hex = hash[i].toString(16);
-            if (hex.length === 1) {
-                hex = `0${hex}`
-            }
-            output = `${output}${hex}`;
-        }
-
-        return output;
-
+        return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, input, -1);
     }
 
     _addAuthToPostData(data, header) {
