@@ -60,6 +60,7 @@ export const SENDER_ID = 'sender-0';
 export const RECEIVER_ID = 'receiver-0';
 
 /* bits of 'supportedMediaCommands' in MEDIA_STATUS */
+export const COMMAND_SEEK = 2;
 export const COMMAND_QUEUE_NEXT = 64;
 export const COMMAND_QUEUE_PREV = 128;
 
@@ -381,7 +382,7 @@ export function parseReceiverStatus(status, previous = null) {
  *                   supportedMediaCommands} or null if idle;
  *                   supportedMediaCommands is null if not reported
  */
-export function parseMediaStatus(status, previous = null) {
+export function parseMediaStatus(status, previous = null, now = 0) {
     if (! Array.isArray(status) || status.length === 0) {
         return null;
     }
@@ -406,13 +407,68 @@ export function parseMediaStatus(status, previous = null) {
     let commands = s['supportedMediaCommands'] ??
         (sameSession ? previous.supportedMediaCommands : null);
 
+    /* a live stream has no duration */
+    let duration = s['media']?.['duration'];
+    if (typeof duration !== 'number') {
+        duration = sameSession ? previous.duration : null;
+    }
+
+    let currentTime = s['currentTime'];
+    if (typeof currentTime !== 'number') {
+        currentTime = sameSession ? mediaPosition(previous, now) : null;
+    }
+
+    let playbackRate = s['playbackRate'];
+    if (typeof playbackRate !== 'number' || playbackRate <= 0) {
+        playbackRate = 1;
+    }
+
     return {
         mediaSessionId: s['mediaSessionId'],
         playerState: playerState,
         title: title ?? '',
         artist: artist ?? '',
         supportedMediaCommands: typeof commands === 'number' ? commands : null,
+        duration: duration > 0 ? duration : null,
+        currentTime: currentTime,
+        playbackRate: playbackRate,
+        updated: now,
     };
+}
+
+/**
+ * Position in the media now: the device reports it only on a change,
+ * while playing it moves on with the time.
+ *
+ * @method mediaPosition
+ * @param {Object} media result of parseMediaStatus
+ * @param {Number} now monotonic time in seconds
+ * @return {Number|null} seconds
+ */
+export function mediaPosition(media, now) {
+    if (! media || typeof media.currentTime !== 'number') {
+        return null;
+    }
+
+    let position = media.currentTime;
+    if (media.playerState === 'PLAYING') {
+        position += Math.max(0, now - media.updated) * media.playbackRate;
+    }
+
+    position = Math.max(0, position);
+    return media.duration ? Math.min(position, media.duration) : position;
+}
+
+/**
+ * The media can be sought: known length and the device allows it.
+ *
+ * @method seekable
+ * @param {Object} media result of parseMediaStatus
+ * @return {Boolean}
+ */
+export function seekable(media) {
+    return !! media?.duration && typeof media.currentTime === 'number' &&
+        supports(media, COMMAND_SEEK);
 }
 
 /**

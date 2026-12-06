@@ -172,6 +172,10 @@ const deviceActions = {
         capability: 'volume',
         run: (instance, id, body) => instance.volumeSingle(id, clamp01(body['value']))
     },
+    'progress': {
+        capability: 'progress',
+        run: (instance, id, body) => instance.seekSingle(id, clamp01(body['value']))
+    },
     'play-pause': {
         capability: 'media',
         run: (instance, id) => instance.playPauseSingle(id)

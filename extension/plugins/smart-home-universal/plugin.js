@@ -562,6 +562,10 @@ export const Plugin =  GObject.registerClass({
         this._single(id, 'volumeSingle', [value]);
     }
 
+    seekSingle(id, value) {
+        this._single(id, 'seekSingle', [value]);
+    }
+
     volumeGroup(id, ids, value) {
         this._groupOncePerPlugin(id, ids, 'volumeGroup', [value]);
     }

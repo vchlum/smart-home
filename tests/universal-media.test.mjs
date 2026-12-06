@@ -17,7 +17,7 @@ function fakePlugin(withMedia) {
         p.brightnessGroup = record('brightnessGroup');
         p.brightnessSingle = record('brightnessSingle');
     } else {
-        for (const name of ['volumeSingle', 'volumeGroup', 'playPauseSingle', 'playPauseGroup',
+        for (const name of ['seekSingle', 'volumeSingle', 'volumeGroup', 'playPauseSingle', 'playPauseGroup',
             'nextSingle', 'nextGroup', 'previousSingle', 'previousGroup']) {
             p[name] = record(name);
         }
@@ -133,4 +133,10 @@ test('room subtitle: what plays, merged from the plugins in the room', () => {
     universal._parseData('google-cast');
     assert.equal(universal.data['groups']['Kitchen']['subname'], '', 'stopped playing');
     assert.equal(universal.data['config']['_all_']['subname'], '');
+});
+
+test('progress of a single device reaches the merged plugin with its own device id', () => {
+    const {universal, cast} = setup();
+    universal.seekSingle('google-cast::abc', 0.5);
+    assert.deepEqual(cast.calls, [['seekSingle', 'abc', 0.5]]);
 });

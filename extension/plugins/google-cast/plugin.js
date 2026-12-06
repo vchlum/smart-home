@@ -226,8 +226,12 @@ export const Plugin =  GObject.registerClass({
             if (device.media) {
                 capabilities.push('media');
             }
+            if (CastV2.seekable(device.media)) {
+                capabilities.push('progress');
+            }
 
             let nowPlaying = this._nowPlaying(id);
+            let media = device.media;
 
             this.data['devices'][id] = {
                 'type': 'device',
@@ -241,6 +245,11 @@ export const Plugin =  GObject.registerClass({
                 'media_next': CastV2.supports(device.media, CastV2.COMMAND_QUEUE_NEXT),
                 'volume': device.receiver.muted ? 0 : device.receiver.volume,
                 'subname': nowPlaying.label,
+                /* the menu moves the progress on from the position at the monotonic time */
+                'media_position': media?.currentTime ?? 0,
+                'media_duration': media?.duration ?? 0,
+                'media_rate': media?.playerState === 'PLAYING' ? media.playbackRate : 0,
+                'media_time': media?.updated ?? 0,
             };
 
             let entry = {label: nowPlaying.label, playing: nowPlaying.playing};
@@ -544,6 +553,23 @@ export const Plugin =  GObject.registerClass({
         }
 
         device.setVolume(value);
+    }
+
+    /**
+     * @method seekSingle
+     * @param {String} id
+     * @param {Number} value 0..1 of the media length
+     */
+    seekSingle(id, value) {
+        let device = this._devices[id];
+        if (! device?.media?.duration) {
+            return;
+        }
+
+        if (device.seek(value * device.media.duration)) {
+            this._updateData();
+            this.dataReady();
+        }
     }
 
     volumeGroup(id, ids, value) {

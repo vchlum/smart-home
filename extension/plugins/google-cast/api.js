@@ -256,6 +256,9 @@ export const DiscoveryGoogleCast = GObject.registerClass({
     }
 })
 
+/* monotonic time in seconds, the media position is computed from it */
+const now = () => GLib.get_monotonic_time() / 1000000;
+
 /**
  * One Google Cast device (or speaker group) with a persistent connection.
  * The device pushes its status on every change, so 'status' is emitted
@@ -716,7 +719,7 @@ export const CastDevice = GObject.registerClass({
 
             case CastV2.NS_MEDIA:
                 if (payload['type'] === 'MEDIA_STATUS') {
-                    this.media = CastV2.parseMediaStatus(payload['status'], this.media);
+                    this.media = CastV2.parseMediaStatus(payload['status'], this.media, now());
                     this.emit('status');
                 }
                 break;
@@ -829,6 +832,31 @@ export const CastDevice = GObject.registerClass({
 
     next() {
         return this._queueJump(1);
+    }
+
+    /**
+     * @method seek
+     * @param {Number} position seconds from the start
+     * @return {Boolean} sent
+     */
+    seek(position) {
+        if (! this._transportId || ! CastV2.seekable(this.media)) {
+            return false;
+        }
+
+        position = Math.min(this.media.duration, Math.max(0, Number(position) || 0));
+
+        this._send(CastV2.NS_MEDIA, this._transportId, {
+            'type': 'SEEK',
+            'mediaSessionId': this.media.mediaSessionId,
+            'currentTime': position,
+            'requestId': this._nextRequestId()
+        });
+
+        /* the device confirms with a status later, show the new position now */
+        this.media = {...this.media, currentTime: position, updated: now()};
+
+        return true;
     }
 
     previous() {

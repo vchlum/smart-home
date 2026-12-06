@@ -319,3 +319,23 @@ test('room and all rooms: one line of what plays, a casting group counted once',
     tv.report({volume: 0.3, app: MEDIA_APP}, {...playing(2), title: 'Movie', artist: ''});
     assert.equal(plugin.data['groups']['House']['subname'], 'Spotify: New Song – Band (+1)');
 });
+
+test('progress: a slider only for seekable media, the menu gets the position to move on from', () => {
+    const {plugin, home, tv} = setupGroup();
+    const track = {...playing(1), duration: 200, currentTime: 50, playbackRate: 1, updated: 7, supportedMediaCommands: 2 | 64};
+    home.report({volume: 0.1, app: MEDIA_APP}, track);
+    tv.report({volume: 0.3, app: MEDIA_APP}, {...playing(2), duration: null, currentTime: 3, playbackRate: 1, updated: 7});
+
+    const d = plugin.data['devices']['home'];
+    assert.ok(d['capabilities'].includes('progress'));
+    assert.deepEqual([d['media_position'], d['media_duration'], d['media_rate'], d['media_time']], [50, 200, 1, 7]);
+    assert.ok(! plugin.data['devices']['tv']['capabilities'].includes('progress'), 'live stream: no progress');
+
+    home.report({volume: 0.1, app: MEDIA_APP}, {...track, playerState: 'PAUSED'});
+    assert.equal(plugin.data['devices']['home']['media_rate'], 0, 'paused: not moving');
+
+    plugin.seekSingle('home', 0.25);
+    assert.equal(home.commands.at(-1), 'seek:50', '0..1 of the length');
+    plugin.seekSingle('tv', 0.5);
+    assert.ok(! tv.commands.some(c => c.startsWith('seek')), 'no length, no seek');
+});

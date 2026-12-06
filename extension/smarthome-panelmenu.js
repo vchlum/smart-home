@@ -93,8 +93,14 @@ export const SmartHomeUiType = {
     PREVIOUS: 9,
     PLAY_PAUSE: 10,
     NEXT: 11,
-    VOLUME: 12
+    VOLUME: 12,
+    PROGRESS: 13
 };
+
+/* how often the progress of playing media moves on while the menu is open */
+const PROGRESS_INTERVAL = 1; /* seconds */
+/* a slider just moved by the user is not set by the device status for this time */
+const SLIDER_USER_HOLD = 1500000; /* microseconds */
 
 /* media buttons: themed icon and a text fallback if no icon pack is used */
 const MediaButtons = {
@@ -229,6 +235,10 @@ export const SmartHomePanelMenu = GObject.registerClass({
                     if (this._openMenu) {
                         this._openMenu.open(false);
                     }
+
+                    this._startProgressTimer();
+                } else {
+                    this._stopProgressTimer();
                 }
             }
         );
@@ -1359,6 +1369,11 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 );
             }
 
+            object = this._itemRefresher[uuid]['progress'];
+            if (object !== undefined && ! this._sliderInUse(object)) {
+                object.value = this._getProgressValue(ids[0]);
+            }
+
             object = this._itemRefresher[uuid]['volume'];
             if (object !== undefined) {
                 object.value = this._getGroupVolumeValue(ids);
@@ -2185,6 +2200,24 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         this._setColorSlider(slider, color);
 
+        /* the slider is not moved by the device status (or progress) under the hand */
+        signal = slider.connect('drag-begin', () => {
+            slider.smartHomeDragging = true;
+        });
+        this._appendSignal(signal, slider, menuLevel);
+
+        signal = slider.connect('drag-end', () => {
+            slider.smartHomeDragging = false;
+            slider.smartHomeTouched = GLib.get_monotonic_time();
+        });
+        this._appendSignal(signal, slider, menuLevel);
+
+        signal = slider.connect('scroll-event', () => {
+            slider.smartHomeTouched = GLib.get_monotonic_time();
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._appendSignal(signal, slider, menuLevel);
+
         signal = slider.connect(
             'drag-end',
             this._menuHandler.bind(
@@ -2225,9 +2258,14 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 icon = this._getIconByPath(`${this.mediaDir}/brightness-white.svg`);
             } else if (typeUi == SmartHomeUiType.POSITION) {
                 icon = this._getIconByPath(`${this.mediaDir}/blinds.svg`);
-            } else if (typeUi == SmartHomeUiType.VOLUME) {
-                icon = this._getGnomeIcon('audio-volume-high-symbolic');
             }
+        }
+
+        /* a media device may have both, the icon tells them apart everywhere (none without an icon pack) */
+        if (typeUi == SmartHomeUiType.VOLUME) {
+            icon = this._getGnomeIcon('audio-volume-high-symbolic');
+        } else if (typeUi == SmartHomeUiType.PROGRESS) {
+            icon = this._getGnomeIcon('document-open-recent-symbolic');
         }
 
         if (icon) {
@@ -2247,6 +2285,74 @@ export const SmartHomePanelMenu = GObject.registerClass({
         }
 
         return [sliderBox, slider, icon];
+    }
+
+    /**
+     * Progress of the media of the device (0..1), moved on by the time
+     * passed since the device reported the position.
+     *
+     * @method _getProgressValue
+     * @param {String} id
+     * @private
+     * @return {Number}
+     */
+    _getProgressValue(id) {
+        let device = this.data['devices'][id];
+        let duration = device?.['media_duration'];
+        if (! duration) {
+            return 0;
+        }
+
+        let elapsed = Math.max(0, GLib.get_monotonic_time() / 1000000 - (device['media_time'] ?? 0));
+        let position = (device['media_position'] ?? 0) + elapsed * (device['media_rate'] ?? 0);
+
+        return Math.min(1, Math.max(0, position / duration));
+    }
+
+    /**
+     * The user moves the slider right now or has just moved it.
+     *
+     * @method _sliderInUse
+     * @param {Object} slider
+     * @private
+     * @return {Boolean}
+     */
+    _sliderInUse(slider) {
+        return !! slider.smartHomeDragging ||
+            GLib.get_monotonic_time() - (slider.smartHomeTouched ?? 0) < SLIDER_USER_HOLD;
+    }
+
+    _refreshProgress() {
+        for (let uuid in this._itemRefresher) {
+            let slider = this._itemRefresher[uuid]['progress'];
+            if (slider !== undefined && ! this._sliderInUse(slider)) {
+                slider.value = this._getProgressValue(this._itemRefresher[uuid]['ids'][0]);
+            }
+        }
+    }
+
+    /**
+     * Moves the progress of playing media on while the menu is open.
+     *
+     * @method _startProgressTimer
+     * @private
+     */
+    _startProgressTimer() {
+        if (this._progressTimer) {
+            return;
+        }
+
+        this._progressTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PROGRESS_INTERVAL, () => {
+            this._refreshProgress();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stopProgressTimer() {
+        if (this._progressTimer) {
+            GLib.Source.remove(this._progressTimer);
+            this._progressTimer = null;
+        }
     }
 
     _enlargeOnHover(icon, hover) {
@@ -2649,6 +2755,30 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
 
             this._itemRefresher[uuid]['volume'] = volume;
+        }
+
+        /* only a single device, media of a room may be anything */
+        if (capabilities.includes('progress') && [
+            SmartHomeItemType.SINGLE,
+            SmartHomeItemType.DEVICE
+        ].includes(itemType)) {
+            let progress;
+            [sliderBox, progress] = this._createSlider(
+                itemType,
+                menuLevel,
+                SmartHomeUiType.PROGRESS,
+                false,
+                id,
+                ids,
+                this._getProgressValue(id),
+                null
+            );
+            itemBox.add_child(sliderBox);
+            if (objectType) {
+                this._menuObjects[objectType]['progress'] = sliderBox;
+            }
+
+            this._itemRefresher[uuid]['progress'] = progress;
         }
 
         if (capabilities.includes('switch')) {
@@ -3193,6 +3323,10 @@ export const SmartHomePanelMenu = GObject.registerClass({
             itemBox.remove_child(this._menuObjects[type]['volume']);
             this._menuObjects[type]['volume'].destroy();
         }
+        if (this._menuObjects[type]['progress']) {
+            itemBox.remove_child(this._menuObjects[type]['progress']);
+            this._menuObjects[type]['progress'].destroy();
+        }
 
         /* the sublabel of the previously selected item */
         let subLabel = itemBox?.get_children()[1];
@@ -3209,6 +3343,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         this._menuObjects[type]['brightness'] = null;
         this._menuObjects[type]['position'] = null;
         this._menuObjects[type]['volume'] = null;
+        this._menuObjects[type]['progress'] = null;
     }
 
     /**
@@ -4126,6 +4261,12 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 }
 
                 break;
+            case SmartHomeUiType.PROGRESS:
+                if (itemType === SmartHomeItemType.SINGLE || itemType === SmartHomeItemType.DEVICE) {
+                    this.seekSingle?.(id, object.value);
+                }
+
+                break;
             case SmartHomeUiType.VOLUME:
                 value = object.value;
 
@@ -4354,6 +4495,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @method destroy
      */
     destroy() {
+        this._stopProgressTimer();
         this.clearNotify();
         this.disconnectDbusSession();
         this.disconnectSignals();

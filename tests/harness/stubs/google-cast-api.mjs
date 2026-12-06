@@ -29,6 +29,7 @@ export class CastDevice {
     playPause() { this.commands.push('play-pause'); }
     next() { this.commands.push('next'); }
     previous() { this.commands.push('previous'); }
+    seek(p) { this.commands.push(`seek:${p}`); return !! this.media; }
     setVolume(v) { this.commands.push(`volume:${v}`); }
     setMuted(m) { this.commands.push(`muted:${m}`); }
     clear() { this.cleared = true; }

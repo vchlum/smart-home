@@ -149,6 +149,7 @@ capability.
 | `activate`          | `activate` |
 | `volume`            | `volume` |
 | `play-pause` / `next` / `previous` | `media` |
+| `progress` (single device only) | `progress` |
 
 ## Controlling a single device
 
@@ -202,7 +203,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "$BASE/plugins/Bedroom%20Hub/devices/Bedroom%20Blind/down"
 ```
 
-### Media playback (e.g. Google Cast): volume (0.0 - 1.0), play/pause, next and previous track
+### Media playback (e.g. Google Cast): volume (0.0 - 1.0), play/pause, next and previous track, progress (0.0 - 1.0 of the media length)
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -217,6 +218,10 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "$BASE/plugins/google-cast/devices/Living%20Room/previous"
+
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"value": 0.5}' \
+  "$BASE/plugins/google-cast/devices/Living%20Room/progress"
 ```
 
 ### Activate a scene/effect

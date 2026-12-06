@@ -113,11 +113,13 @@ test('parseMediaStatus: keeps metadata across updates of one session, finished m
         mediaSessionId: 7, playerState: 'PLAYING',
         media: {metadata: {title: 'Song', artist: 'Band'}},
     }]);
-    assert.deepEqual(m, {mediaSessionId: 7, playerState: 'PLAYING', title: 'Song', artist: 'Band', supportedMediaCommands: null});
+    assert.deepEqual(m, {mediaSessionId: 7, playerState: 'PLAYING', title: 'Song', artist: 'Band', supportedMediaCommands: null,
+        duration: null, currentTime: null, playbackRate: 1, updated: 0});
     assert.equal(CastV2.isPlaying(m), true);
 
     m = CastV2.parseMediaStatus([{mediaSessionId: 7, playerState: 'PAUSED'}], m);
-    assert.deepEqual(m, {mediaSessionId: 7, playerState: 'PAUSED', title: 'Song', artist: 'Band', supportedMediaCommands: null});
+    assert.deepEqual(m, {mediaSessionId: 7, playerState: 'PAUSED', title: 'Song', artist: 'Band', supportedMediaCommands: null,
+        duration: null, currentTime: null, playbackRate: 1, updated: 0});
     assert.equal(CastV2.isPlaying(m), false);
 
     /* other session: old metadata must not leak */
@@ -285,4 +287,30 @@ test('summarize: a long title is shortened, the number of other songs stays visi
 
     assert.equal(CastV2.truncate('short', 40), 'short');
     assert.equal(CastV2.truncate('😀😀😀😀😀', 3), '😀😀…', 'characters, not UTF-16 units');
+});
+
+test('media progress: position and length from MEDIA_STATUS, moving on while playing', () => {
+    const status = [{mediaSessionId: 2, playerState: 'PLAYING', playbackRate: 1, currentTime: 100,
+        supportedMediaCommands: 207, media: {streamType: 'BUFFERED', duration: 300, metadata: {title: 'T'}}}];
+    const media = CastV2.parseMediaStatus(status, null, 1000);
+    assert.equal(media.duration, 300);
+    assert.equal(media.currentTime, 100);
+    assert.equal(CastV2.seekable(media), true);
+    assert.equal(CastV2.mediaPosition(media, 1010), 110, 'playing: the time passed is added');
+    assert.equal(CastV2.mediaPosition(media, 2000), 300, 'not past the end');
+
+    const paused = CastV2.parseMediaStatus([{...status[0], playerState: 'PAUSED'}], media, 1020);
+    assert.equal(CastV2.mediaPosition(paused, 1100), 100, 'paused: stays');
+
+    /* a status without currentTime of the same session: the estimated position */
+    const partial = CastV2.parseMediaStatus([{mediaSessionId: 2, playerState: 'PLAYING'}], media, 1005);
+    assert.equal(partial.currentTime, 105);
+    assert.equal(partial.duration, 300, 'length kept from the session');
+
+    const live = CastV2.parseMediaStatus([{mediaSessionId: 3, playerState: 'PLAYING', currentTime: 5,
+        supportedMediaCommands: 207, media: {streamType: 'LIVE', metadata: {title: 'Radio'}}}], null, 0);
+    assert.equal(CastV2.seekable(live), false, 'a live stream has no length');
+
+    const noSeek = CastV2.parseMediaStatus([{...status[0], supportedMediaCommands: 1}], null, 0);
+    assert.equal(CastV2.seekable(noSeek), false, 'the device does not allow seeking');
 });
