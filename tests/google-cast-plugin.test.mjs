@@ -305,3 +305,17 @@ test('speaker group casting: members show the track of the group, not their stal
     assert.equal(plugin.data['devices']['21984d3cc59675d4b9705827f4c40c58']['subname'], '', 'idle member stays empty');
     assert.equal(plugin.data['devices']['tv']['subname'], 'Casting: Old Song', 'not a member: own status');
 });
+
+test('room and all rooms: one line of what plays, a casting group counted once', () => {
+    const {plugin, kitchen, study, home, tv} = setupGroup();
+    const stale = {...MEDIA_APP, statusText: 'Casting: Old Song', hasMedia: false, transportId: ''};
+    home.report({volume: 0.1, app: MEDIA_APP}, {...playing(1), title: 'New Song', artist: 'Band'});
+    kitchen.report({volume: 0.1, app: stale});
+    study.report({volume: 0.1, app: stale});
+    tv.report({volume: 0.3});
+    assert.equal(plugin.data['groups']['House']['subname'], 'Spotify: New Song – Band');
+    assert.equal(plugin.data['config']['_all_']['subname'], 'Spotify: New Song – Band');
+
+    tv.report({volume: 0.3, app: MEDIA_APP}, {...playing(2), title: 'Movie', artist: ''});
+    assert.equal(plugin.data['groups']['House']['subname'], 'Spotify: New Song – Band (+1)');
+});

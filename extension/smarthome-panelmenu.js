@@ -1291,10 +1291,10 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
             object = this._itemRefresher[uuid]['subtext'];
             if (object !== undefined) {
-                let text = this._getItemSubNameChange(ids, itemType);
+                let text = this._getItemSubNameChange(ids, itemType, this._itemRefresher[uuid]['id']);
                 if (text){
                     object.visible = true;
-                    object.text = this._getItemSubNameChange(ids, itemType);
+                    object.text = text;
                 } else  {
                     object.visible = false;
                 }
@@ -1802,16 +1802,20 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @method _getItemSubNameChange
      * @param {Array} ids (only first is used)
      * @param {Enum} itemType 
+     * @param {String} groupId id of the room for group items
      * @private
      * @return {String}
      */
-    _getItemSubNameChange(ids, itemType) {
+    _getItemSubNameChange(ids, itemType, groupId = null) {
         let id = ids[0];
         let text = null;
 
         switch (itemType) {
             case SmartHomeItemType.GROUP_ANY:
             case SmartHomeItemType.GROUP_ALL:
+                /* a room or all rooms (the latter described in config) */
+                text = this.data['groups'][groupId]?.['subname'] ??
+                    this.data['config']?.[groupId]?.['subname'] ?? null;
                 break;
 
             case SmartHomeItemType.GROUP:
@@ -2566,6 +2570,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let uuid = `${id}::${Utils.getUuid()}`;
 
         this._itemRefresher[uuid] = {
+            'id': id,
             'ids': ids,
             'itemType': itemType,
             'menuLevel': menuLevel
@@ -3187,6 +3192,13 @@ export const SmartHomePanelMenu = GObject.registerClass({
         if (this._menuObjects[type]['volume']) {
             itemBox.remove_child(this._menuObjects[type]['volume']);
             this._menuObjects[type]['volume'].destroy();
+        }
+
+        /* the sublabel of the previously selected item */
+        let subLabel = itemBox?.get_children()[1];
+        if (subLabel instanceof St.Label) {
+            subLabel.text = '';
+            subLabel.visible = false;
         }
 
         this._menuObjects[type]['icon'] = null;

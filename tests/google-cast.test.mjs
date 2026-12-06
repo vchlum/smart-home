@@ -262,3 +262,27 @@ test('mdns addressToInt: the address bytes stay in network order in memory', () 
     const value = Mdns.addressToInt('192.168.1.44');
     assert.deepEqual([...new Uint8Array(new Int32Array([value]).buffer)], [192, 168, 1, 44]);
 });
+
+test('summarize: what plays in a room of several devices', () => {
+    const A = 'Spotify: A – X';
+    const B = 'Spotify: B – Y';
+    assert.equal(CastV2.summarize([]), '');
+    assert.equal(CastV2.summarize([{label: '', playing: false}]), '');
+    assert.equal(CastV2.summarize([{label: A, playing: true}, {label: A, playing: true}]), A, 'same song on a group and its members');
+    assert.equal(CastV2.summarize([{label: 'YouTube', playing: false}, {label: A, playing: true}]), A, 'only playing devices count');
+    assert.equal(CastV2.summarize([{label: 'YouTube', playing: false}, {label: 'Netflix', playing: false}]), 'YouTube (+1)', 'nothing plays: any label');
+    assert.equal(CastV2.summarize([{label: B, playing: true}, {label: A, playing: true}, {label: A, playing: true}]), `${A} (+1)`, 'song on the most devices first');
+});
+
+test('summarize: a long title is shortened, the number of other songs stays visible', () => {
+    const long = 'Spotify: A Very Long Song Title (Extended Club Remix 2026) – Some Artist feat. Another Artist';
+    const one = CastV2.summarize([{label: long, playing: true}]);
+    assert.equal(Array.from(one).length, 40);
+    assert.ok(one.startsWith('Spotify: A Very Long Song Title') && one.endsWith('…'));
+
+    const two = CastV2.summarize([{label: long, playing: true}, {label: long, playing: true}, {label: 'Spotify: B', playing: true}]);
+    assert.equal(two, `${one} (+1)`);
+
+    assert.equal(CastV2.truncate('short', 40), 'short');
+    assert.equal(CastV2.truncate('😀😀😀😀😀', 3), '😀😀…', 'characters, not UTF-16 units');
+});

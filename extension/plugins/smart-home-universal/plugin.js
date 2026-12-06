@@ -100,6 +100,8 @@ export const Plugin =  GObject.registerClass({
                     for (let id in this.data['groups']) {
                         if (id.startsWith(pluginID)) {
                             delete(this.data['groups'][id]);
+                        } else if (this.data['groups'][id]['subnames']) {
+                            delete(this.data['groups'][id]['subnames'][pluginID]);
                         }
                     }
                 }
@@ -210,6 +212,11 @@ export const Plugin =  GObject.registerClass({
                 }
             }
 
+            /* e.g. what plays in the room, rooms are merged from several plugins */
+            room['subnames'] ??= {};
+            room['subnames'][pluginID] = this._plugins[pluginID].data['groups'][id]['subname'] ?? '';
+            room['subname'] = Object.values(room['subnames']).filter(t => t).join(' · ');
+
             if (this.data['groups'][groupName]['groupsIds'].indexOf(groupID) === -1) {
                 this.data['groups'][groupName]['groupsIds'].push(groupID);
             }
@@ -228,6 +235,11 @@ export const Plugin =  GObject.registerClass({
         }
 
         this._applyExclusiveIcons();
+
+        let all = this.data['config']['_all_'];
+        all['subnames'] ??= {};
+        all['subnames'][pluginID] = this._plugins[pluginID].data['config']?.['_all_']?.['subname'] ?? '';
+        all['subname'] = Object.values(all['subnames']).filter(t => t).join(' · ');
 
         for (let deviceID in this._plugins[pluginID].data['devices']) {
             if (this._plugins[pluginID].data['devices'][deviceID]['type'] !== 'device') {

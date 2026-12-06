@@ -113,3 +113,24 @@ test('room icon: a cast-only room gets the speaker', () => {
     assert.equal(groups['Kitchen']['icon'], 'volume.svg');
     assert.equal(groups['Study']['icon'], 'volume.svg');
 });
+
+test('room subtitle: what plays, merged from the plugins in the room', () => {
+    const universal = new Plugin('smart-home-universal', 'smart-home-universal', {}, '/x', {}, null);
+    universal.preparePlugin();
+    universal.rebuildMenuDo = () => {};
+    universal._plugins = {
+        'google-cast': {data: {config: {'_all_': {subname: 'Spotify: A'}}, devices: {},
+            groups: {'Kitchen': {name: 'Kitchen', subname: 'Spotify: A'}}}},
+        'shelly': dataPlugin({'Kitchen': {name: 'Kitchen'}}),
+    };
+    universal._parseData('google-cast');
+    universal._parseData('shelly');
+    assert.equal(universal.data['groups']['Kitchen']['subname'], 'Spotify: A');
+    assert.equal(universal.data['config']['_all_']['subname'], 'Spotify: A');
+
+    universal._plugins['google-cast'].data.groups['Kitchen'].subname = '';
+    universal._plugins['google-cast'].data.config['_all_'].subname = '';
+    universal._parseData('google-cast');
+    assert.equal(universal.data['groups']['Kitchen']['subname'], '', 'stopped playing');
+    assert.equal(universal.data['config']['_all_']['subname'], '');
+});

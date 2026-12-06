@@ -503,3 +503,52 @@ export function describe(app, media) {
 
     return text;
 }
+
+/* longest text of what plays in a room, the menu is narrow */
+const SUMMARY_LENGTH = 40;
+
+/**
+ * One line for a room of several devices. Only playing devices count
+ * unless nothing plays. Different songs: the one playing on the most
+ * devices first and the number of the others.
+ *
+ * @method summarize
+ * @param {Array} entries [{label, playing}, ...]
+ * @return {String}
+ */
+export function summarize(entries) {
+    let labelled = entries.filter(e => e.label);
+    let playing = labelled.filter(e => e.playing);
+    let counts = new Map();
+
+    for (let e of playing.length > 0 ? playing : labelled) {
+        counts.set(e.label, (counts.get(e.label) ?? 0) + 1);
+    }
+
+    if (counts.size === 0) {
+        return '';
+    }
+
+    let [first] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    first = truncate(first, SUMMARY_LENGTH);
+
+    return counts.size > 1 ? `${first} (+${counts.size - 1})` : first;
+}
+
+/**
+ * Shortens a text to at most the length (in characters, not UTF-16 units),
+ * the cut is marked by an ellipsis.
+ *
+ * @method truncate
+ * @param {String} text
+ * @param {Number} length
+ * @return {String}
+ */
+export function truncate(text, length) {
+    let chars = Array.from(text);
+    if (chars.length <= length) {
+        return text;
+    }
+
+    return `${chars.slice(0, length - 1).join('').trimEnd()}…`;
+}

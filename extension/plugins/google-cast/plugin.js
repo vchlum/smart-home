@@ -197,6 +197,7 @@ export const Plugin =  GObject.registerClass({
 
         this.data['devices'] = {};
         this.data['groups'] = {};
+        let rooms = {}; /* group -> what its devices play */
 
         for (let id in this._devices) {
             let device = this._devices[id];
@@ -226,6 +227,8 @@ export const Plugin =  GObject.registerClass({
                 capabilities.push('media');
             }
 
+            let nowPlaying = this._nowPlaying(id);
+
             this.data['devices'][id] = {
                 'type': 'device',
                 'name': s['name'] || id,
@@ -237,9 +240,18 @@ export const Plugin =  GObject.registerClass({
                 'media_previous': CastV2.supports(device.media, CastV2.COMMAND_QUEUE_PREV),
                 'media_next': CastV2.supports(device.media, CastV2.COMMAND_QUEUE_NEXT),
                 'volume': device.receiver.muted ? 0 : device.receiver.volume,
-                'subname': this._describe(id),
+                'subname': nowPlaying.label,
             };
+
+            let entry = {label: nowPlaying.label, playing: nowPlaying.playing};
+            (rooms[group] ??= []).push(entry);
+            (rooms['_all_'] ??= []).push(entry);
         }
+
+        for (let group in this.data['groups']) {
+            this.data['groups'][group]['subname'] = CastV2.summarize(rooms[group] ?? []);
+        }
+        this.data['config']['_all_']['subname'] = CastV2.summarize(rooms['_all_'] ?? []);
     }
 
     _deviceStatusChanged(id) {
@@ -385,23 +397,25 @@ export const Plugin =  GObject.registerClass({
      * only the status text from the time the group started casting,
      * the group knows the current track.
      *
-     * @method _describe
+     * @method _nowPlaying
      * @param {String} id
      * @private
-     * @return {String}
+     * @return {Object} {label, playing}
      */
-    _describe(id) {
+    _nowPlaying(id) {
         let device = this._devices[id];
         let app = device.receiver.app;
+        let media = device.media;
 
-        if (app && ! device.media) {
+        if (app && ! media) {
             let leader = this._playingGroupOf(id);
             if (leader) {
-                return CastV2.describe(leader.receiver.app, leader.media);
+                app = leader.receiver.app;
+                media = leader.media;
             }
         }
 
-        return CastV2.describe(app, device.media);
+        return {label: CastV2.describe(app, media), playing: CastV2.isPlaying(media)};
     }
 
     /**
