@@ -257,9 +257,13 @@ export const ShellyDevice =  GObject.registerClass({
                     case Soup.Status.UNAUTHORIZED:
                         if (! hasAuth && method === 'POST') {
                             this._auth = this._addAuthToPostData(data, msg.response_headers.get_one('www-authenticate'));
-                            data['auth'] = this._auth;
-                            this._request(method, url, requestType, data, true);
+                            if (this._auth) {
+                                data['auth'] = this._auth;
+                                this._request(method, url, requestType, data, true);
+                                break;
+                            }
                         }
+                        this._connectionProblem(requestType);
                         break;
 
                     default:
@@ -278,20 +282,26 @@ export const ShellyDevice =  GObject.registerClass({
         let tmp = [];
         let auth = {};
 
-        let realm = /^.*realm="([^"]+)".*$/gm.exec(header);
-        let nonce = /^.*nonce="([0-9]+)".*$/gm.exec(header);
-
-
-        if (!realm[1]) {
-            return data;
+        if (!header) {
+            return null;
         }
 
-        if (!nonce[1]) {
-            return data;
+        let params = {};
+        for (let m of header.matchAll(/(\w+)\s*=\s*(?:"([^"]*)"|([^\s,]+))/g)) {
+            params[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : m[3];
         }
 
-        realm = realm[1];
-        nonce = Number(nonce[1]);
+        let realm = params['realm'];
+        let nonce = params['nonce'];
+
+        if (!realm || !nonce) {
+            return null;
+        }
+
+        /* older firmware uses a numeric nonce, newer (2.x) may use a non-numeric one */
+        if (/^[0-9]+$/.test(nonce)) {
+            nonce = Number(nonce);
+        }
 
         let cnonce = Math.floor(Math.random() * 899999999)
 
