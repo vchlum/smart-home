@@ -342,6 +342,9 @@ export const CastDevice = GObject.registerClass({
 
     _resetConnectionState() {
         this._client = null;
+        this._clientSignal = null;
+        this._tlsConnection = null;
+        this._tlsSignal = null;
         this._connection = null;
         this._input = null;
         this._output = null;
@@ -399,12 +402,13 @@ export const CastDevice = GObject.registerClass({
          * Gio.SocketClient.connect() shadows GObject's connect(),
          * the receiver uses a self-signed certificate.
          */
-        GObject.Object.prototype.connect.call(
+        this._clientSignal = GObject.Object.prototype.connect.call(
             this._client,
             'event',
             (client, event, connectable, connection) => {
                 if (event === Gio.SocketClientEvent.TLS_HANDSHAKING) {
-                    connection.connect('accept-certificate', () => true);
+                    this._tlsConnection = connection;
+                    this._tlsSignal = connection.connect('accept-certificate', () => true);
                 }
             }
         );
@@ -505,6 +509,14 @@ export const CastDevice = GObject.registerClass({
 
         if (this._cancellable) {
             this._cancellable.cancel();
+        }
+
+        if (this._tlsSignal) {
+            this._tlsConnection.disconnect(this._tlsSignal);
+        }
+
+        if (this._clientSignal) {
+            GObject.Object.prototype.disconnect.call(this._client, this._clientSignal);
         }
 
         if (this._connection) {

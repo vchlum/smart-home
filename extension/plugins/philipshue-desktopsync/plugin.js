@@ -73,6 +73,7 @@ export const Plugin =  GObject.registerClass({
         this._restoreQueue = [];        /* lights the restore has not reached yet */
         this._streamedAreaId = null;    /* entertainment area of the last started stream */
         this._streamRetries = 0;        /* restarts after a failed DTLS handshake */
+        this._streamFailedSignal = null;
         this._bridgeSignals = [];
         this._sortByName = false;
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
@@ -188,8 +189,7 @@ export const Plugin =  GObject.registerClass({
                     return;
                 }
 
-                this.streamer.destroy();
-                this.streamer = null;
+                this._destroyStreamer();
 
                 /* The area data cached before may say "active" (refreshed while streaming, e.g. by
                  * opening the menu): it would look like another application streams and keep
@@ -231,8 +231,7 @@ export const Plugin =  GObject.registerClass({
             'connection-problem',
             () => {
                 if (this.streamer) {
-                    this.streamer.destroy();
-                    this.streamer = null;
+                    this._destroyStreamer();
                 }
 
                 /* a lost connection is not a decision of the user: follow the media again once the
@@ -680,8 +679,7 @@ export const Plugin =  GObject.registerClass({
         this._disarmMedia(false);
 
         if (this.streamer) {
-            this.streamer.destroy();
-            this.streamer = null;
+            this._destroyStreamer();
             this._bridge.disableStream(this._currentAreaId, true);
         }
 
@@ -696,6 +694,16 @@ export const Plugin =  GObject.registerClass({
 
     requestData() {
         this._bridge.getEntertainment();
+    }
+
+    _destroyStreamer() {
+        if (this._streamFailedSignal) {
+            this.streamer.disconnect(this._streamFailedSignal);
+            this._streamFailedSignal = null;
+        }
+
+        this.streamer.destroy();
+        this.streamer = null;
     }
 
     startStream() {
@@ -750,7 +758,7 @@ export const Plugin =  GObject.registerClass({
             this._bridge.keepEventStreamRequest();
             this.restartFunction = null;
             this.streamer.setParameters(this._brightness, this._intensity);
-            this.streamer.connect('stream-failed', (streamer) => {
+            this._streamFailedSignal = this.streamer.connect('stream-failed', (streamer) => {
                 if (streamer === this.streamer) {
                     this._streamFailed();
                 }
