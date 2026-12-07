@@ -113,7 +113,7 @@ test('media sync: lights go back to their earlier state when the media stops', a
     assert.equal(restored(bridge).length, 0, 'nothing is restored while streaming');
 
     w.setPlaying(false);
-    await clock.advance(10_000);
+    await clock.advance(12_000);
     const calls = restored(bridge);
     assert.equal(calls.length, 1, 'the light was restored once');
     assert.equal(calls[0][1], 'light-1');
@@ -187,7 +187,7 @@ test('media sync: shutdown while a restore is half done finishes it', async () =
     await clock.advance(3000);
 
     w.setPlaying(false);
-    await clock.advance(8000 + 50 + 50 + 400 + 50);     /* stop delay, bridge answer, first light restored */
+    await clock.advance(8000 + 50 + 50 + 3000 + 50);     /* stop delay, bridge answer, first light restored */
     assert.equal(restored(bridge).length, 1, 'restore is under way: one of two lights');
 
     plugin.onShutdown();
@@ -226,7 +226,7 @@ test('media sync: a duplicate or late stream-disabled event changes nothing', as
     assert.equal(live().length, 1, 'still follows the media');
 
     w.setPlaying(false);
-    await clock.advance(10_000);
+    await clock.advance(12_000);
     assert.equal(live().length, 0);
     assert.equal(restored(bridge).length, 1);
 
@@ -270,7 +270,7 @@ test('stream: gives up after the retry fails too, stays armed, and the next medi
     live()[0].failHandshake();
     await clock.advance(3000);
     live()[0].failHandshake();                          /* the retry fails as well */
-    await clock.advance(3000);
+    await clock.advance(4000);
 
     assert.equal(live().length, 0, 'no half-open stream is left');
     assert.equal(bridge.areaStatus, 'inactive');
@@ -345,7 +345,7 @@ test('connection lost while streaming: media still playing, streams again with t
     assert.equal(bridge.areaStatus, 'active');
 
     watchers.at(-1).setPlaying(false);
-    await clock.advance(10_000);
+    await clock.advance(12_000);
     const calls = restored(bridge);
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0][2].dimming, {brightness: 80}, 'back to the state before the first stream');
@@ -360,7 +360,7 @@ test('connection lost while streaming, media stopped meanwhile: lights go back a
     watchers[0].playing = false;                /* nobody is watching any more */
 
     await connectionLostAndBack(plugin, bridge, clock);
-    await clock.advance(3000);
+    await clock.advance(4000);
 
     assert.equal(live().length, 0);
     assert.equal(restored(bridge).length, 1, 'the lamps are put back');

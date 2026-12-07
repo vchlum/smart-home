@@ -48,6 +48,9 @@ import * as LightSnapshot from '../../screen-sync/light-snapshot.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 
 const MEDIA_RETRY_MS = 30000;      /* while another application streams to the area: look again this often */
+/* the bridge runs its own "when syncing stops" action (Hue app setting, not in the API) about
+ * 1.7 s after a stream ends; the lights are restored after it, so that action does not override them */
+const RESTORE_DELAY_MS = 3000;
 
 export const Plugin =  GObject.registerClass({
     GTypeName: "PhilipsHueDesktopSync",
@@ -1014,7 +1017,7 @@ export const Plugin =  GObject.registerClass({
 
     /**
      * Put the lights back to how they were before the media-triggered sync (after the bridge
-     * left streaming mode), one light every 110 ms: the bridge takes about 10 commands a second.
+     * left streaming mode and applied its own stop action), one light every 110 ms: the bridge takes about 10 commands a second.
      *
      * @method _restoreLights
      * @private
@@ -1037,7 +1040,7 @@ export const Plugin =  GObject.registerClass({
             this._restoreTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 110, next);
             return GLib.SOURCE_REMOVE;
         };
-        this._restoreTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, next);   /* let the bridge leave streaming mode */
+        this._restoreTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RESTORE_DELAY_MS, next);
     }
 
     /**
