@@ -197,7 +197,7 @@ test('media sync: shutdown while a restore is half done finishes it', async () =
     assert.equal(restored(bridge).length, 2, 'and no timer restores it again');
 });
 
-test('media sync: extension disabled while streaming restores the lights', async () => {
+test('media sync: extension disabled while streaming stops the stream without blocking light restore', async () => {
     const {plugin, bridge, clock} = await setup();
     plugin.switchSingle('sync-screen', true);
     await clock.advance(100);
@@ -207,8 +207,10 @@ test('media sync: extension disabled while streaming restores the lights', async
     plugin.destroy();
 
     assert.equal(bridge.areaStatus, 'inactive');
-    assert.equal(restored(bridge).length, 1);
-    assert.deepEqual(bridge.ignoredLights, []);
+    assert.equal(restored(bridge).length, 0, 'no synchronous restore on disable (e.g. screen lock)');
+
+    await clock.advance(5000);
+    assert.equal(restored(bridge).length, 0, 'no restore left behind on a timer');
 });
 
 test('media sync: a duplicate or late stream-disabled event changes nothing', async () => {

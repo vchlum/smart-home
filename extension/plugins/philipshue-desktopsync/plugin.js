@@ -677,14 +677,16 @@ export const Plugin =  GObject.registerClass({
             this._onStartTimer = null;
         }
 
-        this._disarmMedia(false, true);     /* the remembered lights are put back below */
+        this._disarmMedia(false);
 
         if (this.streamer) {
             this.streamer.destroy();
             this.streamer = null;
             this._bridge.disableStream(this._currentAreaId, true);
         }
-        this._restoreLightsNow();
+
+        /* no restore here: it would block the shell (e.g. on screen lock), see _runOnShutdown */
+        this._dropLightRestore();
 
         this._bridge.clear();
         this._bridge = null;
@@ -1031,9 +1033,25 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Put the lights back right now, with synchronous requests: for shutdown and for the extension
-     * being disabled, where nothing may wait for a timer. Covers the lights remembered for a
-     * running stream and the ones a restore in progress had not reached yet.
+     * Stop a restore in progress and forget the remembered lights.
+     *
+     * @method _dropLightRestore
+     * @private
+     */
+    _dropLightRestore() {
+        if (this._restoreTimer) {
+            GLib.Source.remove(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+
+        this._lightSnapshot = null;
+        this._restoreQueue = [];
+    }
+
+    /**
+     * Put the lights back right now, with synchronous requests: only for shutdown, where nothing
+     * may wait for a timer. Covers the lights remembered for a running stream and the ones
+     * a restore in progress had not reached yet.
      *
      * @method _restoreLightsNow
      * @private
