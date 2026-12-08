@@ -10,8 +10,6 @@ LANGUAGES := $(shell find extension/po/ -type f -name '*.po' -exec sh -c 'basena
 FILES_PACKAGE = \
 		../LICENSE \
 		../CHANGELOG.md \
-		../README.md \
-		../API.md \
 		prefs \
 		media \
 		plugins \
