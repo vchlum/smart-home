@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -153,11 +153,11 @@ export class SmoothSyncEngine {
     }
 
     _sendTick() {
-        if (!this._running) {
+        if (! this._running) {
             return false;
         }
 
-        if (!this._o.isActive()) {
+        if (! this._o.isActive()) {
             this.stop();
             return false;
         }
@@ -199,11 +199,11 @@ export class SmoothSyncEngine {
     }
 
     async _captureLoop(generation) {
-        if (!this._running || generation !== this._generation) {
+        if (! this._running || generation !== this._generation) {
             return;
         }
 
-        if (!this._o.isActive()) {
+        if (! this._o.isActive()) {
             return;
         }
 
@@ -211,7 +211,7 @@ export class SmoothSyncEngine {
         const started = this._now();
         this._inFlightSince = started;
         const isStale = () =>
-            !this._running || generation !== this._generation || token !== this._captureToken;
+            ! this._running || generation !== this._generation || token !== this._captureToken;
         let delay;
 
         try {

@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -49,7 +49,7 @@ import * as ColorPicker from './colorpicker.js';
 import * as Queue from './queue.js';
 import {gettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const ShellVersion = parseFloat(Config.PACKAGE_VERSION)
+const ShellVersion = parseFloat(Config.PACKAGE_VERSION);
 const __ = gettext;
 
 const IconSize = 20;
@@ -401,13 +401,13 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         Utils.logDebug(`Settings changed ${this.id}.`);
 
-        tmp = this._settings.get_boolean(Utils.SETTINGS_REMEMBER_OPENED_SUBMENU)
+        tmp = this._settings.get_boolean(Utils.SETTINGS_REMEMBER_OPENED_SUBMENU);
         if (this._rememberOpenedSubmenu !== tmp) {
             this._rememberOpenedSubmenu = tmp;
             needsRebuild = true;
         }
 
-        tmp = this._settings.get_boolean(Utils.SETTINGS_REDUCED_PADDING)
+        tmp = this._settings.get_boolean(Utils.SETTINGS_REDUCED_PADDING);
         if (this._reducedPadding !== tmp) {
             this._reducedPadding = tmp;
             if (this._reducedPadding) {
@@ -512,7 +512,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @method writeMenuSelectedSettings
      */
     writeMenuSelectedSettings() {
-        this._allMenusSelected[this.pluginID] = {}
+        this._allMenusSelected[this.pluginID] = {};
         if (this._menuSelected['group']) {
             this._allMenusSelected[this.pluginID]['group'] = this._menuSelected['group'];
         }
@@ -647,7 +647,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
     _setIconColor(icon, color, clearOnly = false) {
         const resolvedIconPack = this._resolveIconPack();
         const key = clearOnly ? `pack:${resolvedIconPack}` : `color:${color}`;
-        if (!this._lookChanged(icon, key)) {
+        if (! this._lookChanged(icon, key)) {
             return;
         }
 
@@ -682,10 +682,10 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let colorEffect = actor.get_effect('smart-home-colorize');
         let briConEffect = actor.get_effect('smart-home-bricon');
 
-        if (!colorEffect || !briConEffect) {
+        if (! colorEffect || ! briConEffect) {
             actor.clear_effects();
 
-            if (!tint && !briCon) {
+            if (! tint && ! briCon) {
                 return;
             }
 
@@ -701,7 +701,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             });
         }
 
-        actor._smartHomeColorEffects = {'tint': !!tint, 'briCon': !!briCon};
+        actor._smartHomeColorEffects = {'tint': !! tint, 'briCon': !! briCon};
 
         if (tint) {
             colorEffect.tint = tint;
@@ -727,7 +727,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         const colorEffect = actor.get_effect('smart-home-colorize');
         const briConEffect = actor.get_effect('smart-home-bricon');
 
-        if (!requested || !colorEffect || !briConEffect) {
+        if (! requested || ! colorEffect || ! briConEffect) {
             return;
         }
 
@@ -764,7 +764,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             try {
                 const colorScheme = this._interfaceSettings.get_string('color-scheme');
                 isDarkMode = colorScheme === 'prefer-dark';
-            } catch (e) {
+            } catch {
                 /* If detection fails, default to BRIGHT */
             }
         }
@@ -783,7 +783,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @private
      */
     _updatePanelIconColor() {
-        if (!this._panelIcon) {
+        if (! this._panelIcon) {
             return;
         }
 
@@ -803,8 +803,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @return {Object} icon or null if not found
      */
     _getGnomeIcon(iconName) {
-
-        let icon = null;
+        let icon;
         let themeContext = St.ThemeContext.get_for_stage(global.stage);
 
         const resolvedIconPack = this._resolveIconPack();
@@ -851,7 +850,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      */
     _getIconByPath(iconPath) {
 
-        let icon = null;
+        let icon;
         let themeContext = St.ThemeContext.get_for_stage(global.stage);
 
         const resolvedIconPack = this._resolveIconPack();
@@ -895,7 +894,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      */
     setPositionInPanel(force = false) {
 
-        let children = null;
+        let children;
 
         if (! this.container.get_parent()) {
             /* not in the status area yet */
@@ -930,7 +929,6 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
             case SmartHomeMenuPosition.RIGHT:
 
-                children = Main.panel._rightBox.get_children();
                 Main.panel._rightBox.insert_child_at_index(
                     this.container,
                     0
@@ -938,7 +936,6 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 break;
 
             default:
-                children = Main.panel._rightBox.get_children();
                 Main.panel._rightBox.insert_child_at_index(
                     this.container,
                     0
@@ -968,7 +965,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         }
 
         if (this.data['devices'][selectedDevice] === undefined) {
-            delete(this._menuSelected['device']);
+            delete (this._menuSelected['device']);
         }
     }
 
@@ -1265,7 +1262,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      */
     rebuildMenuDo() {
         if (this._rebuildDelay > 0) {
-            if (!this._rebuildTimer) {
+            if (! this._rebuildTimer) {
                 this._rebuildTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._rebuildDelay, () => {
                     this._rebuildTimer = null;
                     this._rebuildMenuNow();
@@ -1378,7 +1375,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 this._setIconColor(
                     object,
                     color,
-                    !color ? true : false
+                    ! color ? true : false
                 );
                 /* based on brightness visibility */
                 object.visible = this._getGroupControllable(ids, 'brightness');
@@ -1523,7 +1520,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             'object': object,
             'menuLevel': menuLevel,
             'disconnectFce': disconnectFce
-        }
+        };
     }
 
     /**
@@ -1544,7 +1541,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 } else {
                     this._signals[key]['object'].disconnect(this._signals[key]['id']);
                 }
-                delete(this._signals[key]);
+                delete (this._signals[key]);
             }
         }
 
@@ -1681,7 +1678,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 }
 
                 icon = this._getIconByPath(iconPath);
-            break;
+                break;
 
             case SmartHomeItemType.CONTROL:
 
@@ -1777,7 +1774,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
             if (deviceSwitch === undefined || deviceSwitch) {
                 value += deviceBrightness;
-                count ++;
+                count++;
             }
         }
         if (count === 0) {
@@ -1811,7 +1808,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
             if (deviceSwitch === undefined || deviceSwitch) {
                 value += devicePosition;
-                count ++;
+                count++;
             }
         }
         if (count === 0) {
@@ -1935,7 +1932,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 break;
         }
 
-        if (!this._lookChanged(object, `${resolvedIconPack}:${iconPath}`)) {
+        if (! this._lookChanged(object, `${resolvedIconPack}:${iconPath}`)) {
             return;
         }
 
@@ -1971,16 +1968,16 @@ export const SmartHomePanelMenu = GObject.registerClass({
         for (let id of ids) {
             capabilities = this.data['devices'][id]['capabilities'];
 
-            if (!capabilities) {
+            if (! capabilities) {
                 continue;
             }
 
             if (capabilities.includes('color')) {
-                hasColor = true
+                hasColor = true;
             }
 
             if (capabilities.includes('color_temperature')) {
-                hasColorTemp = true
+                hasColorTemp = true;
             }
         }
 
@@ -2020,7 +2017,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                     g + color['green'],
                     b + color['blue']
                 ];
-                count ++;
+                count++;
             }
         }
         if (count === 0) {
@@ -2077,11 +2074,11 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @private
      */
     _setColorSwitch(object, c) {
-        if (!this._lookChanged(object, `${c}`)) {
+        if (! this._lookChanged(object, `${c}`)) {
             return;
         }
 
-        if (!c) {
+        if (! c) {
             this._applyColorEffects(object, null, null);
             return;
         }
@@ -2105,11 +2102,11 @@ export const SmartHomePanelMenu = GObject.registerClass({
             c = c.map(v => Math.min(255, Math.round(v / 36) * 36));
         }
 
-        if (!this._lookChanged(object, `${c}`)) {
+        if (! this._lookChanged(object, `${c}`)) {
             return;
         }
 
-        if (!c) {
+        if (! c) {
             object.style = null;
             return;
         }
@@ -2192,7 +2189,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let button = new St.Button({reactive: true, can_focus: true});
         button.set_x_align(Clutter.ActorAlign.END);
         button.set_x_expand(false);
-        iconPath = this.mainDir + `/media/execute.svg`
+        iconPath = this.mainDir + `/media/execute.svg`;
         icon = this._getIconByPath(iconPath);
 
         button.set_child(icon);
@@ -2325,7 +2322,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             this._setIconColor(
                 icon,
                 color,
-                !color ? true : false
+                ! color ? true : false
             );
         } else {
             icon = null;
@@ -2425,18 +2422,18 @@ export const SmartHomePanelMenu = GObject.registerClass({
             case SmartHomeUiType.UP:
                 iconPath = this.mainDir + `/media/arrowup.svg`;
                 text = '\u2191';
-                break
+                break;
             case SmartHomeUiType.DOWN:
                 iconPath = this.mainDir + `/media/arrowdown.svg`;
                 text = '\u2193';
-                break
+                break;
             default:
                 return null;
         }
 
         let icon = this._getIconByPath(iconPath);
 
-        if (!icon) {
+        if (! icon) {
             icon = new St.Label();
             icon.text = text;
             icon.style = 'font-size:220%;';
@@ -2912,9 +2909,9 @@ export const SmartHomePanelMenu = GObject.registerClass({
                         'itemType': itemType,
                         'typeUi': SmartHomeUiType.ACTIVATE
                     }
-                )
+                );
                 return item.itemActivate(event);
-            }
+            };
         }
     }
 
@@ -2957,7 +2954,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
 
             return item.originalActivate(event);
-        }
+        };
 
         this._createDeviceItemUI(
             item,
@@ -3012,7 +3009,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 }
 
                 return item.originalActivate(event);
-            }
+            };
         }
 
         this._createDeviceItemUI(
@@ -3084,7 +3081,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                         'r': colorPickerBox.r,
                         'g': colorPickerBox.g,
                         'b': colorPickerBox.b,
-                    }
+                    };
                     this._menuHandler(
                         {
                             'id': id,
@@ -3093,7 +3090,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                             'itemType': itemType,
                             'typeUi': SmartHomeUiType.COLOR
                         }
-                    )
+                    );
                 }
             );
             this._appendSignal(signal, colorPickerBox, menuLevel);
@@ -3108,7 +3105,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                         'r': colorPickerBox.r,
                         'g': colorPickerBox.g,
                         'b': colorPickerBox.b,
-                    }
+                    };
                     this._menuHandler(
                         {
                             'id': id,
@@ -3117,7 +3114,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
                             'itemType': itemType,
                             'typeUi': SmartHomeUiType.COLOR_TEMP
                         }
-                    )
+                    );
                 }
             );
             this._appendSignal(signal, colorPickerBox, menuLevel);
@@ -3340,7 +3337,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         if (this._menuObjects[type]['icon']) {
             object.remove_child(this._menuObjects[type]['icon']);
-            this._menuObjects[type]['icon'].destroy()
+            this._menuObjects[type]['icon'].destroy();
         }
         if (this._menuObjects[type]['switch']) {
             object.remove_child(this._menuObjects[type]['switch']);
@@ -3505,7 +3502,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         
         for (let id of this._sortedIdsByName(this.data['groups'])) {
             if (this.data['groups'][id]['section'] === 'static') {
-                subItems = []
+                subItems = [];
 
                 let subMenu = new PopupMenu.PopupSubMenuMenuItem('none');
 
@@ -3734,7 +3731,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         );
         this._appendSignal(signal, subMenu.menu, SmartHomeMenuLevel.MENU);
 
-        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsColorScenes.svg`
+        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsColorScenes.svg`;
         let icon = this._getIconByPath(iconPath);
         if (icon) {
             subMenu.insert_child_at_index(icon, 1);
@@ -3782,7 +3779,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         );
         this._appendSignal(signal, subMenu.menu, SmartHomeMenuLevel.MENU);
 
-        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsScenes.svg`
+        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsScenes.svg`;
         let icon = this._getIconByPath(iconPath);
 
         if (icon !== null) {
@@ -4041,8 +4038,6 @@ export const SmartHomePanelMenu = GObject.registerClass({
                 continue;
             }
 
-            ids = {};
-
             let append = isGroup ? device['associated'].includes(selectedGroup) : device['associated'].includes(selectedDevice);
 
             if (append) {
@@ -4105,7 +4100,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @param {Boolean} initMenu 
      */
     selectMenu(groupId = '_all_', deviceId = null, initMenu = false) {
-        let toDelete = [];
+        let toDelete;
 
         if (this.groups['_all_'] && this.groups['_all_']['ids'].length === 0) {
             return;
@@ -4135,7 +4130,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             for (let uuid in this._itemRefresher) {
 
                 if (toDelete.includes(this._itemRefresher[uuid]['menuLevel'])) {
-                   delete(this._itemRefresher[uuid])
+                    delete (this._itemRefresher[uuid]);
                 }
             }
 
@@ -4156,7 +4151,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             this.disconnectSignals(toDelete);
             for (let uuid in this._itemRefresher) {
                 if (toDelete.includes(this._itemRefresher[uuid]['menuLevel'])) {
-                    delete(this._itemRefresher[uuid])
+                    delete (this._itemRefresher[uuid]);
                 }
             }
 
@@ -4212,7 +4207,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      * @param {Object} delayed function
      */
     runOnlyOnceInTime(key, delay, fnc) {
-        if (!this._runOnlyOnceInProgress) {
+        if (! this._runOnlyOnceInProgress) {
             this._runOnlyOnceInProgress = new Map();
         }
 
@@ -4451,7 +4446,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         if (color) {
             this._notifyBackup[id]['color'] = {
                 'r': color[0], 'g': color[1], 'b': color[2]
-            }
+            };
         }
     }
 
@@ -4481,7 +4476,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
             }
         }
 
-        delete(this._notifyBackup[id]);
+        delete (this._notifyBackup[id]);
     }
 
     runNotify(title, body) {

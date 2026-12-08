@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -39,7 +39,7 @@ import GObject from 'gi://GObject';
 import * as Utils from './utils.js';
 
 const DisplayConfigInterface = 
-`<node>
+    `<node>
     <interface name="org.gnome.Mutter.DisplayConfig">
         <property name="ApplyMonitorsConfigAllowed" type="b" access="read" />
         <signal name="MonitorsChanged" />
@@ -87,7 +87,7 @@ export const ScreenGeometry =  GObject.registerClass({
                     async () => {
                         await this.getScreenGeometry(this._displayIndex);
                         this.emit('changed');
-                   }
+                    }
                 );
             }
         );
@@ -95,7 +95,7 @@ export const ScreenGeometry =  GObject.registerClass({
 
     getMutterMonitors() {
         return new Promise((resolve, reject) => {
-            if (!this._proxy) {
+            if (! this._proxy) {
                 reject('no proxy');
                 return;
             }
@@ -103,7 +103,7 @@ export const ScreenGeometry =  GObject.registerClass({
             this._proxy.GetCurrentStateRemote((currentState, error) => {
                 if (error) {
                     Utils.logError(error);
-                    reject(error)
+                    reject(error);
                     return;
                 }
 
@@ -114,7 +114,7 @@ export const ScreenGeometry =  GObject.registerClass({
                 this._layoutMode = unpackVariant(properties?.['layout-mode']) ?? null;
 
                 for (const logicalMonitor of logicalMonitors) {
-                    const [x, y, scale, transform, isPrimary, monitorsSpecs] = logicalMonitor;
+                    const [, , scale, transform, , monitorsSpecs] = logicalMonitor;
                     for (const monitorSpecs of monitorsSpecs) {
                         const [connector, vendor, product, serial] = monitorSpecs;
                         this._monitors[connector] = {
@@ -124,7 +124,7 @@ export const ScreenGeometry =  GObject.registerClass({
                             'scale': scale,
                             'transform': transform,
                             'isCurrent': false
-                        }
+                        };
                     }
                 }
 
@@ -134,7 +134,7 @@ export const ScreenGeometry =  GObject.registerClass({
                         const [, , , , , , opt_props] = mode;
 
                         if (unpackVariant(opt_props['is-current'])) {
-                            if (!this._monitors[connector]) {
+                            if (! this._monitors[connector]) {
                                 Utils.logError(`Monitor ${connector} not found in logical monitors!`);
                                 continue;
                             }
@@ -143,7 +143,7 @@ export const ScreenGeometry =  GObject.registerClass({
                             this._monitors[connector]['currentMode'] = {
                                 'width': mode[1],
                                 'height': mode[2],
-                            }
+                            };
                         }
                     }
                 }
@@ -211,7 +211,7 @@ export const ScreenGeometry =  GObject.registerClass({
             const monitor = this._monitors[connector];
             const index = this._monitorIndexForConnector(connector);
 
-            if (!monitor['currentMode'] || index < 0 || index >= nMonitors) {
+            if (! monitor['currentMode'] || index < 0 || index >= nMonitors) {
                 continue;
             }
 
@@ -243,7 +243,7 @@ export const ScreenGeometry =  GObject.registerClass({
             const monitor = this._monitors[connector];
             const index = this._monitorIndexForConnector(connector);
 
-            if (!monitor['currentMode'] || index < 0) {
+            if (! monitor['currentMode'] || index < 0) {
                 continue;
             }
 

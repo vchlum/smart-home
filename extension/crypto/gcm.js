@@ -7,7 +7,7 @@
  * 
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -43,7 +43,7 @@ function ghash(input, hashSubKey) {
         result = blocks.multiply(blocks.exclusiveOR(
             result,
             input.slice(i, Math.min(i + 16, input.length))),
-            hashSubKey
+        hashSubKey
         );
     }
 
@@ -76,7 +76,7 @@ function gctr(input, initialCounterBlock, key) {
     }
 
     return output;
-  };
+};
 
 export function authenticatedEncryption(plainText, additionalAuthenticatedData, initializationVector, key) {
     let preCounterBlock;
@@ -92,9 +92,9 @@ export function authenticatedEncryption(plainText, additionalAuthenticatedData, 
             preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(16 - (initializationVector.length % 16)));
         }
 
-      preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(8));
+        preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(8));
 
-      preCounterBlock = ghash(preCounterBlock.concat(blocks.createZeroBlock(4)).concat(bytes.getBytes(initializationVector.length * 8)), hashSubKey);
+        preCounterBlock = ghash(preCounterBlock.concat(blocks.createZeroBlock(4)).concat(bytes.getBytes(initializationVector.length * 8)), hashSubKey);
     }
 
     cipherText = gctr(plainText, blocks.incrementLeastSignificantThirtyTwoBits(preCounterBlock), key);
@@ -143,9 +143,9 @@ export function authenticatedDecryption(cipherText, additionalAuthenticatedData,
             preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(16 - (initializationVector.length % 16)));
         }
 
-      preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(8));
+        preCounterBlock = preCounterBlock.concat(blocks.createZeroBlock(8));
 
-      preCounterBlock = ghash(preCounterBlock.concat(blocks.createZeroBlock(4)).concat(bytes.getBytes(initializationVector.length * 8)), hashSubKey);
+        preCounterBlock = ghash(preCounterBlock.concat(blocks.createZeroBlock(4)).concat(bytes.getBytes(initializationVector.length * 8)), hashSubKey);
     }
 
     plainText = gctr(cipherText, blocks.incrementLeastSignificantThirtyTwoBits(preCounterBlock), key);
@@ -176,7 +176,7 @@ export function authenticatedDecryption(cipherText, additionalAuthenticatedData,
     );
 
     if (res) {
-        return plainText
+        return plainText;
     }
 
     return null;

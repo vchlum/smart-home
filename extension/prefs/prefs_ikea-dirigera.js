@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -112,7 +112,7 @@ export const SmartHomeIkeaDirigera = GObject.registerClass({
     }
 
     updateUI() {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 
@@ -179,7 +179,7 @@ export const SmartHomeIkeaDirigera = GObject.registerClass({
         if (object.active) {
             universalPluginSettings[this.pluginID] = {};
         } else {
-            delete(universalPluginSettings[this.pluginID]);
+            delete (universalPluginSettings[this.pluginID]);
         }
 
         this._settings.set_value(
@@ -215,7 +215,7 @@ export const SmartHomeIkeaDirigera = GObject.registerClass({
             }
 
             return 0;
-        }
+        };
 
         for (let d of data) {
             if (d['type'] === 'light' || d['type'] === 'outlet') {

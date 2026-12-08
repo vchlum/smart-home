@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -96,7 +96,7 @@ export const SmartHomeAddNotification = GObject.registerClass({
                 'red': Math.round(this._color.rgba.red * 255),
                 'green': Math.round(this._color.rgba.green * 255),
                 'blue': Math.round(this._color.rgba.blue * 255)
-            }
+            };
         }
 
         this.state['reTitle'] = this._reTitle.text;

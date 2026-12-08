@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -66,7 +66,7 @@ export const DiscoveryHomeAssistant = GObject.registerClass({
     _init(props={}) {
         super._init('_home-assistant._tcp.local', props);
     }
-})
+});
 
 export const HomeAssistantBridge =  GObject.registerClass({
     GTypeName: 'SmartHomeHomeAssistantBridgeApi',
@@ -273,12 +273,8 @@ export const HomeAssistantBridge =  GObject.registerClass({
         }
 
         this._wsSession = Soup.Session.new();
-        let msg = new Soup.Message({
-            method: 'GET',
-            uri: GLib.Uri.parse(this._ws, GLib.UriFlags.NONE)
-        });
 
-        msg = Soup.Message.new("GET", this._ws);
+        let msg = Soup.Message.new("GET", this._ws);
         let sslHeader = this._ws.startsWith('wss://') ? "True" : "False";
         msg.request_headers.append("ssl", sslHeader);
 
@@ -335,7 +331,7 @@ export const HomeAssistantBridge =  GObject.registerClass({
         this._wsCancellable = null;
         this._wsConnection = connection;
 
-        if (!this._wsConnection) {
+        if (! this._wsConnection) {
             return;
         }
 
@@ -433,7 +429,7 @@ export const HomeAssistantBridge =  GObject.registerClass({
                 "id": 18,
                 "type": "subscribe_events",
                 "event_type": "state_changed"
-              }
+            }
         );
     }
 
@@ -461,19 +457,19 @@ export const HomeAssistantBridge =  GObject.registerClass({
     }
 
     setState(id, data, change = false) {
-        this._POST(`${this._url}/states/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._POST(`${this._url}/states/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     setService(service, request, data, change = false) {
-        this._POST(`${this._url}/services/${service}/${request}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._POST(`${this._url}/services/${service}/${request}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     setServiceOn(service, data, change = false) {
-        this._POST(`${this._url}/services/${service}/turn_on`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._POST(`${this._url}/services/${service}/turn_on`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     setServiceOff(service, data, change = false, synchronous = false) {
-        this._POST(`${this._url}/services/${service}/turn_off`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data, synchronous)
+        this._POST(`${this._url}/services/${service}/turn_off`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data, synchronous);
     }
 
     _connectionProblem(requestType) {

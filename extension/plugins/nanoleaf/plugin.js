@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -123,7 +123,7 @@ export const Plugin =  GObject.registerClass({
         let changed = false;
         for (const displayId of this._displays) {
             const device = this.data?.['devices']?.[displayId];
-            if (!device) {
+            if (! device) {
                 continue;
             }
 
@@ -150,7 +150,7 @@ export const Plugin =  GObject.registerClass({
     _displayName(i) {
         let size = this._physicalSizes[i];
 
-        if (!size) {
+        if (! size) {
             /* mutter data not available (yet): logical size x scale,
              * correct with the logical layout mode */
             const geometry = global.display.get_monitor_geometry(i);
@@ -169,7 +169,7 @@ export const Plugin =  GObject.registerClass({
         const mirrorSettings = {};
         for (const key of MIRROR_LIVE_SETTINGS) {
             mirrorSettings[key] = general[key];
-            delete(general[key]);
+            delete (general[key]);
         }
         const otherSettings = JSON.stringify(Object.assign({}, this._pluginSettings, {'_general_': general}));
         if (needsRebuild && otherSettings === this._otherSettings &&
@@ -191,7 +191,7 @@ export const Plugin =  GObject.registerClass({
                 this._devices[id].setConnectionTimeout(this._connectionTimeout[id]);
             }
 
-            if (!this._pluginSettings[id]) {
+            if (! this._pluginSettings[id]) {
                 return needsRebuild; //device is being removed
             }
 
@@ -223,7 +223,7 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _applyMirrorSettings() {
-        if (!this._screenMirror) {
+        if (! this._screenMirror) {
             return;
         }
 
@@ -249,10 +249,10 @@ export const Plugin =  GObject.registerClass({
         this._semaphore.callFunction(this._updateDevices.bind(this)).catch(
             e => Utils.logError(`_updateDevices failed: ${e}\n${e.stack}`)
         );
-        if (!settingsRead) {
+        if (! settingsRead) {
             this._semaphore.callFunction(this._runOnStartDelay.bind(this)).catch(
-            e => Utils.logError(`_runOnStartDelay failed: ${e}\n${e.stack}`)
-        );
+                e => Utils.logError(`_runOnStartDelay failed: ${e}\n${e.stack}`)
+            );
         }
 
         this._prepared = true;
@@ -289,7 +289,7 @@ export const Plugin =  GObject.registerClass({
             this._onStartTimer = null;
         }
 
-        if (!settingsRead) {
+        if (! settingsRead) {
             this._semaphore.clear();
             this._semaphore = null;
         }
@@ -301,7 +301,7 @@ export const Plugin =  GObject.registerClass({
             this._devices[id] = null;
         }
 
-        if (!settingsRead) {
+        if (! settingsRead) {
             this._screenMirror.destroy();
             this._screenMirror = null;
         }
@@ -342,7 +342,7 @@ export const Plugin =  GObject.registerClass({
                         r += rE;
                         g += gE;
                         b += bE;
-                        counter ++;
+                        counter++;
                     }
                 }
             }
@@ -352,7 +352,7 @@ export const Plugin =  GObject.registerClass({
                     r += parseInt(color.slice(0, 2), 16);
                     g += parseInt(color.slice(2, 4), 16);
                     b += parseInt(color.slice(4, 6), 16);
-                    counter ++;
+                    counter++;
                 }
             }
             if (counter === 0) {
@@ -424,10 +424,10 @@ export const Plugin =  GObject.registerClass({
                 'section': 'common',
                 'name': group,
                 'lights': [id]
-            }
+            };
         } else {
             if (! this.data['groups'][group]['lights'].includes(id))
-            this.data['groups'][group]['lights'].push(id);
+                this.data['groups'][group]['lights'].push(id);
         }
 
         device['groups'].push(group);
@@ -481,7 +481,7 @@ export const Plugin =  GObject.registerClass({
     _createDisplays(id) {
         this._displays = [];
 
-        if (!this.data['devices'][`sync-screen`]) {
+        if (! this.data['devices'][`sync-screen`]) {
             this.data['devices'][`sync-screen`] = {
                 'type': 'scene',
                 'name': this._("Screen"),
@@ -489,7 +489,7 @@ export const Plugin =  GObject.registerClass({
                 'capabilities': ['activate'],
                 'associated': ['_all_', id],
                 'icon': "HueIcons/otherWatchingMovie.svg"
-            }
+            };
         } else {
             if (this.data['devices'][`sync-screen`]['associated'].indexOf(id) === -1) {
                 this.data['devices'][`sync-screen`]['associated'].push(id);
@@ -513,7 +513,7 @@ export const Plugin =  GObject.registerClass({
                         'capabilities': ['activate'],
                         'associated': ['_all_', id],
                         'icon': "HueIcons/otherWatchingMovie.svg"
-                    }
+                    };
                 } else {
                     if (this.data['devices'][displayId]['associated'].indexOf(id) === -1) {
                         this.data['devices'][displayId]['associated'].push(id);
@@ -527,10 +527,9 @@ export const Plugin =  GObject.registerClass({
     }
 
     _parseStateEffectsList(id, device, data) {
-        let effect = {};
         for (let name of data['effects']['effectsList']) {
             if (this.data['devices'][name] === undefined) {
-                effect = {
+                let effect = {
                     'type': 'scene',
                     'section': 'device',
                     'name': name,
@@ -559,12 +558,11 @@ export const Plugin =  GObject.registerClass({
     }
 
     _parseEffectAnimations(id, device, data) {
-        let anim = {};
         for (let a of data) {
             let name = a['animName'];
 
             if (this.data['devices'][name] === undefined) {
-                anim = {
+                let anim = {
                     'type': 'scene',
                     'section': 'device',
                     'name': name,
@@ -579,7 +577,7 @@ export const Plugin =  GObject.registerClass({
             }
 
             if (a['pluginType'] === 'rhythm') {
-                this.data['devices'][name]['icon'] = 'HueIcons/otherMusic.svg'
+                this.data['devices'][name]['icon'] = 'HueIcons/otherMusic.svg';
             }
 
             if (this.data['devices'][name]['associated'].indexOf(this._pluginSettings[id]['group']) === -1) {
@@ -644,7 +642,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     _deviceDataObtained(id) {
-        this._parseData(id, this._dataDevice[id])
+        this._parseData(id, this._dataDevice[id]);
 
         this._updateColor(id);
         if (this._initialized[id]) {
@@ -702,7 +700,7 @@ export const Plugin =  GObject.registerClass({
                             'red': color[0],
                             'green': color[1],
                             'blue': color[2]
-                        }
+                        };
                     }
                     break;
 
@@ -719,7 +717,7 @@ export const Plugin =  GObject.registerClass({
                             'red': color[0],
                             'green': color[1],
                             'blue': color[2]
-                        }
+                        };
                     }
 
                     break;
@@ -733,7 +731,7 @@ export const Plugin =  GObject.registerClass({
                         'red': color[0],
                         'green': color[1],
                         'blue': color[2]
-                    }
+                    };
                     break;
 
                 case 'colorMode':
@@ -774,7 +772,7 @@ export const Plugin =  GObject.registerClass({
                 'red': color[0],
                 'green': color[1],
                 'blue': color[2]
-            }
+            };
         }
 
         this.dataReady();
@@ -867,7 +865,7 @@ export const Plugin =  GObject.registerClass({
                         this._devices[id].keepEventStreamRequest();
                         if (this._requestedBrightness[id]) {
                             this._devices[id].setDeviceBrightness(this._requestedBrightness[id]);
-                            delete(this._requestedBrightness[id]);
+                            delete (this._requestedBrightness[id]);
                         }
                     }
                 );
@@ -993,7 +991,7 @@ export const Plugin =  GObject.registerClass({
                 await this._screenMirror.subscribe(id, this._mirroring[id]);
                 if (this._requestedBrightness[id]) {
                     this._devices[id].setDeviceBrightness(this._requestedBrightness[id]);
-                    delete(this._requestedBrightness[id]);
+                    delete (this._requestedBrightness[id]);
                 }
             }
         );
@@ -1135,14 +1133,14 @@ export const Plugin =  GObject.registerClass({
 
     colorSingle(id, value) {
         this.stopMirrorScreen(id);
-        let [h, s, l] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
+        let [h, s] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
         this._devices[id].setDeviceColor(h, s);
 
     }
 
     colorGroup(id, ids, value) {
         let onDevices = this.getOnDevices(ids);
-        let [h, s, l] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
+        let [h, s] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
 
         for (let i of ids) {
             if (onDevices.length > 0 && (! onDevices.includes(i))) {
@@ -1206,10 +1204,10 @@ export const Plugin =  GObject.registerClass({
         }
     }
 
-    sceneGroup = this.sceneSingle
+    sceneGroup = this.sceneSingle;
 
     _runOnStart() {
-        let h, s, l;
+        let h, s;
         if (! this._firstTime) {
             return;
         }
@@ -1226,7 +1224,7 @@ export const Plugin =  GObject.registerClass({
                     switch (device['type']) {
                         case 'light':
                             if (device['color']['red'] > 0 || device['color']['green'] > 0 || device['color']['blue'] > 0) {
-                                [h, s, l] = Utils.rgbToHsv(
+                                [h, s] = Utils.rgbToHsv(
                                     device['color']['red'],
                                     device['color']['green'],
                                     device['color']['blue']

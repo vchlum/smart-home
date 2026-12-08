@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -56,7 +56,7 @@ export const Plugin =  GObject.registerClass({
     settingRead(needsRebuild) {
         let tmp;
 
-        if (!this._pluginSettings[this.id]) {
+        if (! this._pluginSettings[this.id]) {
             return needsRebuild; //device is being removed
         }
 
@@ -204,7 +204,7 @@ export const Plugin =  GObject.registerClass({
 
             if (this._devicesVisibilityMode) {
                 // whitelist mode
-                if (this._visibilitySettings[id] === undefined || !this._visibilitySettings[id].switch) {
+                if (this._visibilitySettings[id] === undefined || ! this._visibilitySettings[id].switch) {
                     continue;
                 }
             } else {
@@ -298,7 +298,7 @@ export const Plugin =  GObject.registerClass({
         }
 
         if (id.startsWith('light')) {
-            if ((!this.data['devices']) || (!this.data['devices'][id])) {
+            if ((! this.data['devices']) || (! this.data['devices'][id])) {
                 return;
             }
 
@@ -325,7 +325,7 @@ export const Plugin =  GObject.registerClass({
         }
 
         if (id.startsWith('switch')) {
-            if ((!this.data['devices']) || (!this.data['devices'][id])) {
+            if ((! this.data['devices']) || (! this.data['devices'][id])) {
                 return;
             }
 
@@ -333,7 +333,7 @@ export const Plugin =  GObject.registerClass({
         }
 
         if (id.startsWith('cover')) {
-            if ((!this.data['devices']) || (!this.data['devices'][id])) {
+            if ((! this.data['devices']) || (! this.data['devices'][id])) {
                 return;
             }
 
@@ -653,7 +653,7 @@ export const Plugin =  GObject.registerClass({
         );
     }
 
-    sceneGroup = this.sceneSingle
+    sceneGroup = this.sceneSingle;
 
     _runOnStartDevice(id, device) {
         return new Promise((resolve, reject) => {

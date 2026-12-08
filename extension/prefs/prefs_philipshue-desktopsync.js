@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -141,16 +141,16 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
         if (monitors.get_n_items() > 1) {
             let i = 0;
             for (const m of monitors) {
-                const { x, y, width, height } = m.get_geometry();
-                const scale = m.get_scale()
-                this._syncList.append(`${_("Display")} ${i}: ${width * scale}x${height * scale}`);
+                const r = m.get_geometry();
+                const scale = m.get_scale();
+                this._syncList.append(`${_("Display")} ${i}: ${r.width * scale}x${r.height * scale}`);
                 i++;
             }
         }
     }
 
     updateUI() {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 
@@ -310,7 +310,7 @@ export const SmartHomePhilipsHueDesktopSync = GObject.registerClass({
             }
 
             return 0;
-        }
+        };
 
         for (let data of bridge.data['data']) {
             if (data['type'] === 'entertainment_configuration') {

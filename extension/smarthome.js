@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -174,7 +174,7 @@ export const SmartHome = GObject.registerClass({
 
         this.instances[pluginID].destroy();
         this.instances[pluginID] = null;
-        delete(this.instances[pluginID]);
+        delete (this.instances[pluginID]);
 
         Utils.logDebug(`Device ${pluginID} removed.`);
     }

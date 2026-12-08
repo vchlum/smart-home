@@ -10,7 +10,7 @@
  * @copyright Copyright 2023, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -44,7 +44,7 @@ export const handlerType = {
     TIMED: 2
 };
 
- /**
+/**
  * _Queue class for running task.
  *
  * @class _Queue
@@ -177,7 +177,7 @@ class _Queue {
  * @constructor
  * @return {Object} instance
  */
- export const Queue = class Queue extends _Queue {
+export const Queue = class Queue extends _Queue {
 
     constructor(params) {
 

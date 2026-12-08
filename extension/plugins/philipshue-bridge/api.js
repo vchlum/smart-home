@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -136,7 +136,7 @@ export const DiscoveryPhilipsHueBridges = GObject.registerClass({
             return null;
         }
     }
-})
+});
 
 export const RequestType = {
     NO_RESPONSE_NEED: 0,
@@ -642,21 +642,21 @@ export const PhilipsHueBridge =  GObject.registerClass({
         let url = `${this._url}/resource/entertainment_configuration`;
         let requestType = RequestType.ENTERTAIMENT_DATA;
 
-        this._GET(url, requestType)
+        this._GET(url, requestType);
     }
 
     enableStream(id, requestType = RequestType.ENTERTAIMENT_STREAM_ENABLED) {
         let url = `${this._url}/resource/entertainment_configuration/${id}`;
-        let data = {"action": "start"}
+        let data = {"action": "start"};
 
-        this._PUT(url, requestType, data)
+        this._PUT(url, requestType, data);
     }
 
     disableStream(id, requestType = RequestType.ENTERTAIMENT_STREAM_DISABLED) {
         let url = `${this._url}/resource/entertainment_configuration/${id}`;
-        let data = {"action": "stop"}
+        let data = {"action": "stop"};
 
-        this._PUT(url, requestType, data)
+        this._PUT(url, requestType, data);
     }
 
     /**
@@ -680,8 +680,6 @@ export const PhilipsHueBridge =  GObject.registerClass({
     }
 
     createUser() {
-        let username = "";
-
         let hostname = GLib.get_host_name();
         hostname = hostname.split(".")[0];
 
@@ -690,16 +688,16 @@ export const PhilipsHueBridge =  GObject.registerClass({
             hostname = hostname.slice(0, 10);
         }
 
-        username = `gnome-smart-home#${hostname}`;
+        let username = `gnome-smart-home#${hostname}`;
 
         let data = {
             "devicetype": username,
             "generateclientkey": true
-        }
+        };
 
         Utils.logDebug(`New Philips Hue bridge username: ${username}`);
 
-        this._POST(`https://${this._ip}/api`, RequestType.NEW_USER, data)
+        this._POST(`https://${this._ip}/api`, RequestType.NEW_USER, data);
     }
 
     getAll() {
@@ -707,7 +705,7 @@ export const PhilipsHueBridge =  GObject.registerClass({
     }
 
     setLight(id, data, change = true) {
-        this._PUT(`${this._url}/resource/light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._PUT(`${this._url}/resource/light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     /**
@@ -723,11 +721,11 @@ export const PhilipsHueBridge =  GObject.registerClass({
     }
 
     setGroup(id, data, change = true) {
-        this._PUT(`${this._url}/resource/grouped_light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._PUT(`${this._url}/resource/grouped_light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     setScene(id, data, change = true) {
-        this._PUT(`${this._url}/resource/scene/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+        this._PUT(`${this._url}/resource/scene/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data);
     }
 
     _connectionProblem(requestType) {

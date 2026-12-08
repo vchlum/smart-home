@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -42,7 +42,7 @@ import * as Utils from '../utils.js';
 let Gvc = null;
 try {
     Gvc = (await import('gi://Gvc')).default;
-} catch (e) {
+} catch {
     Gvc = null;
 }
 
@@ -90,7 +90,7 @@ export class MediaWatcher {
 
     /** some output of the sound server plays sound right now */
     get audioPlaying() {
-        if (!this._mixer || this._mixer.get_state() !== Gvc.MixerControlState.READY) {
+        if (! this._mixer || this._mixer.get_state() !== Gvc.MixerControlState.READY) {
             return false;
         }
         return this._mixer.get_sinks().some((sink) => sink.state === Gvc.MixerStreamState.RUNNING);
@@ -148,7 +148,7 @@ export class MediaWatcher {
             null, Gio.DBusSignalFlags.NONE,
             (conn, sender, path, iface, signal, params) => {
                 const [name, oldOwner, newOwner] = params.deepUnpack();
-                if (!name.startsWith(MPRIS_PREFIX)) {
+                if (! name.startsWith(MPRIS_PREFIX)) {
                     return;
                 }
                 if (oldOwner) {
@@ -171,11 +171,11 @@ export class MediaWatcher {
                     await this._track(name, owner.deepUnpack()[0]);
                 }
             }
-        } catch (e) {
+        } catch {
             /* no answer: treated as nothing playing */
         }
         await this._mixerReady();
-        if (!this._bus) {
+        if (! this._bus) {
             return;     /* destroyed meanwhile */
         }
         this._gate.reset(this.playing, this._now());
@@ -184,7 +184,7 @@ export class MediaWatcher {
     /** waits at most 1.5 s for the sound server connection */
     _mixerReady() {
         const mixer = this._mixer;
-        if (!mixer || mixer.get_state() === Gvc.MixerControlState.READY) {
+        if (! mixer || mixer.get_state() === Gvc.MixerControlState.READY) {
             return Promise.resolve();
         }
         return new Promise((resolve) => {
@@ -219,7 +219,7 @@ export class MediaWatcher {
                 new GLib.Variant('(ss)', [PLAYER_IFACE, 'PlaybackStatus']));
             this._status.set(owner, reply.deepUnpack()[0].deepUnpack());
             this._changed();
-        } catch (e) {
+        } catch {
             /* a player without the Player interface */
         }
     }

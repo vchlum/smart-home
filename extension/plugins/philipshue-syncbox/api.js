@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -147,7 +147,7 @@ export const DiscoveryPhilipsSyncBox = GObject.registerClass({
             return null;
         }
     }
-})
+});
 
 /**
  * PhueSyncBox API class for Philips Hue Sync Box
@@ -237,7 +237,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
          * [1] https://developers.meethue.com/develop/hue-entertainment/hue-hdmi-sync-box-api/
          * [2] https://developers.meethue.com/wp-content/uploads/2020/01/hsb_cacert.pem_.txt
          */
-        const HsbCert = value + "/crypto/hsb_cacert.pem"
+        const HsbCert = value + "/crypto/hsb_cacert.pem";
 
         let tlsDatabase =  new TlsDatabaseSyncBox(
             { anchors: HsbCert }
@@ -374,7 +374,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
      * @param {Object} input data
      * @return {Object} JSON with response
      */
-     _POST(url, requestHueType, data) {
+    _POST(url, requestHueType, data) {
 
         return this._request("POST", url, requestHueType, data);
     }
@@ -414,7 +414,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
      * @param {Boolean} url to be requested
      * @return {Object} JSON with response
      */
-     _DELETE(url, requestHueType) {
+    _DELETE(url, requestHueType) {
 
         return this._request("DELETE", url, requestHueType, null);
     }
@@ -427,7 +427,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
     getDeviceState() {
 
         let url = this._syncBoxUrl;
-        return this._GET(url, RequestType.DEVICE_STATE)
+        return this._GET(url, RequestType.DEVICE_STATE);
     }
 
     /**
@@ -440,7 +440,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
     setExecution(data, requestHueType = RequestType.CHANGE_OCCURRED) {
 
         let url = `${this._syncBoxUrl}/execution`;
-        return this._PUT(url, requestHueType, data)
+        return this._PUT(url, requestHueType, data);
     }
 
     /**
@@ -547,7 +547,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
     setHDMISource(input, requestHueType = RequestType.CHANGE_OCCURRED) {
 
         let url = `${this._syncBoxUrl}/execution`;
-        return this._PUT(url, requestHueType, {"hdmiSource": input})
+        return this._PUT(url, requestHueType, {"hdmiSource": input});
     }
 
     /**
@@ -557,7 +557,7 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
      */
     restartDevice() {
         let url = `${this._syncBoxUrl}/device`;
-        return this._PUT(url, RequestType.NO_RESPONSE_NEED, {"action": "doSoftwareRestart"})
+        return this._PUT(url, RequestType.NO_RESPONSE_NEED, {"action": "doSoftwareRestart"});
     }
 
     /**

@@ -44,7 +44,7 @@ export class Semaphore {
     }
 
     tryNext() {
-        if (!this.currentRequests.length) {
+        if (! this.currentRequests.length) {
             return;
         } else if (this.runningRequests < this.maxConcurrentRequests) {
             let { resolve, reject, fnToCall, args } = this.currentRequests.shift();

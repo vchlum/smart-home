@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -52,7 +52,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     settingRead(needsRebuild) {
-        if (!this._pluginSettings[this.id]) {
+        if (! this._pluginSettings[this.id]) {
             return needsRebuild; //device is being removed
         }
 
@@ -240,7 +240,7 @@ export const Plugin =  GObject.registerClass({
                 'groups': ['syncbox-control'],
                 'switch': data['execution']['mode'] === 'powersave' ? false : true,
                 'icon': "HueIcons/uicontrolsSwitchOn.svg"
-            }
+            };
 
             this.data['devices']['syncbox-active'] = {
                 'type': 'device',
@@ -250,7 +250,7 @@ export const Plugin =  GObject.registerClass({
                 'groups': ['syncbox-control'],
                 'switch': data['execution']['syncActive'],
                 'icon': "HueIcons/bulbGroup.svg"
-            }
+            };
 
             this.data['devices']['brightness'] = {
                 'type': 'device',
@@ -260,7 +260,7 @@ export const Plugin =  GObject.registerClass({
                 'groups': ['syncbox-control'],
                 'brightness': brightness,
                 'icon': "HueIcons/routinesDaytime.svg"
-            }
+            };
 
             if (brightness >= 0.66) {
                 this.data['devices']['brightness']['icon'] = "HueIcons/routinesDaytime.svg";
@@ -277,7 +277,7 @@ export const Plugin =  GObject.registerClass({
                 'capabilities': ['activate'],
                 'groups': ['syncbox-control'],
                 'icon': "execute.svg"
-            }
+            };
         }
 
         if (data['execution'] !== undefined) {
@@ -303,7 +303,7 @@ export const Plugin =  GObject.registerClass({
                         'groups': ['syncbox-mode'],
                         'switch': active,
                         'icon': iconsMode[mode]
-                    }
+                    };
                     if (active) {
                         this.data['groups']['syncbox-mode']['name'] = this._(name);
                         this.data['groups']['syncbox-mode']['icon'] = iconsMode[mode];
@@ -320,11 +320,11 @@ export const Plugin =  GObject.registerClass({
                 'subtle': "HueSyncbox/intensity-subtle.svg"
             };
             for (let [intensity, name] of [
-                    ['intense', "Intense"],
-                    ['high', "High"],
-                    ['moderate', "Moderate"],
-                    ['subtle', "Subtle"]
-                ]) {
+                ['intense', "Intense"],
+                ['high', "High"],
+                ['moderate', "Moderate"],
+                ['subtle', "Subtle"]
+            ]) {
                 let lastSyncMode = data['execution']['lastSyncMode'];
                 selected = data['execution'][lastSyncMode]['intensity'] === intensity;
                 active = selected && data['execution']['syncActive'];
@@ -429,7 +429,6 @@ export const Plugin =  GObject.registerClass({
             case 'input3':
             case 'input4':
                 if (value) {
-                    data = {"mode": id};
                     this._syncbox.setHDMISource(id);
 
                     data = {"mode": "passthrough"};
@@ -453,7 +452,7 @@ export const Plugin =  GObject.registerClass({
         }
     }
 
-    sceneGroup = this.sceneSingle
+    sceneGroup = this.sceneSingle;
 
     brightnessSingle (id, value) {
         if (id === 'brightness') {
@@ -477,5 +476,5 @@ export const Plugin =  GObject.registerClass({
         }
     }
 
-    executeGroup = this.executeSingle
+    executeGroup = this.executeSingle;
 });

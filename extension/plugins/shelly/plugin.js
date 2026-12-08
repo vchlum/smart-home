@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -79,7 +79,7 @@ export const Plugin =  GObject.registerClass({
                 this._devices[id].setConnectionTimeout(this._connectionTimeout[id]);
             }
 
-            if (!this._pluginSettings[id]) {
+            if (! this._pluginSettings[id]) {
                 return needsRebuild; //device is being removed
             }
         }
@@ -122,7 +122,7 @@ export const Plugin =  GObject.registerClass({
 
         this.cancelPendingRebuild();
 
-        if (!settingsRead) {
+        if (! settingsRead) {
             this._semaphore.clear();
             this._semaphore = null;
         }
@@ -187,7 +187,7 @@ export const Plugin =  GObject.registerClass({
                 'red': color[0],
                 'green': color[1],
                 'blue': color[2]
-            }
+            };
         }
 
         if (data['lights'][subId]['mode'] === 'color') {
@@ -203,7 +203,7 @@ export const Plugin =  GObject.registerClass({
                 'red': data['lights'][subId]['red'],
                 'green': data['lights'][subId]['green'],
                 'blue': data['lights'][subId]['blue']
-            }
+            };
         }
 
         return device;
@@ -305,8 +305,8 @@ export const Plugin =  GObject.registerClass({
                 if (devices[subId] === undefined) {
                     devices[subId] = this._createShellyDevice(
                         keyCounter[k] > 1 ?
-                        `${this._pluginSettings[id]['name']} ${subId}` :
-                        this._pluginSettings[id]['name']
+                            `${this._pluginSettings[id]['name']} ${subId}` :
+                            this._pluginSettings[id]['name']
                     );
                 }
 
@@ -329,8 +329,8 @@ export const Plugin =  GObject.registerClass({
                 if (devices[subId] === undefined) {
                     devices[subId] = this._createShellyDevice(
                         keyCounter[k] > 1 ?
-                        `${this._pluginSettings[id]['name']} ${subId}` :
-                        this._pluginSettings[id]['name']
+                            `${this._pluginSettings[id]['name']} ${subId}` :
+                            this._pluginSettings[id]['name']
                     );
                 }
 
@@ -358,8 +358,8 @@ export const Plugin =  GObject.registerClass({
                 if (devices[subId] === undefined) {
                     devices[subId] = this._createShellyDevice(
                         keyCounter[k] > 1 ?
-                        `${this._pluginSettings[id]['name']} ${subId}` :
-                        this._pluginSettings[id]['name']
+                            `${this._pluginSettings[id]['name']} ${subId}` :
+                            this._pluginSettings[id]['name']
                     );
                 }
 
@@ -377,7 +377,7 @@ export const Plugin =  GObject.registerClass({
                         'red': d['rgb'][0],
                         'green': d['rgb'][1],
                         'blue': d['rgb'][2]
-                    }
+                    };
                 }
 
                 if (d['apower'] !== undefined) {
@@ -394,8 +394,8 @@ export const Plugin =  GObject.registerClass({
                 if (devices[subId] === undefined) {
                     devices[subId] = this._createShellyDevice(
                         keyCounter[k] > 1 ?
-                        `${this._pluginSettings[id]['name']} ${subId}` :
-                        this._pluginSettings[id]['name']
+                            `${this._pluginSettings[id]['name']} ${subId}` :
+                            this._pluginSettings[id]['name']
                     );
                 }
 
@@ -414,7 +414,7 @@ export const Plugin =  GObject.registerClass({
                         'red': d['rgb'][0],
                         'green': d['rgb'][1],
                         'blue': d['rgb'][2]
-                    }
+                    };
                     devices[subId]['color_temperature'] = devices[subId]['color'];
                 }
 
@@ -432,8 +432,8 @@ export const Plugin =  GObject.registerClass({
                 if (devices[subId] === undefined) {
                     devices[subId] = this._createShellyDevice(
                         keyCounter[k] > 1 ?
-                        `${this._pluginSettings[id]['name']} ${subId}` :
-                        this._pluginSettings[id]['name']
+                            `${this._pluginSettings[id]['name']} ${subId}` :
+                            this._pluginSettings[id]['name']
                     );
                 }
 
@@ -462,7 +462,7 @@ export const Plugin =  GObject.registerClass({
                 'type': 'group',
                 'section': 'common',
                 'name': group,
-            }
+            };
         }
 
         let devices;
@@ -491,7 +491,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     _deviceDataObtained(id) {
-        this._parseData(id, this._dataStatus[id])
+        this._parseData(id, this._dataStatus[id]);
 
         if (this._initialized[id]) {
             this.dataReady();
@@ -688,7 +688,7 @@ export const Plugin =  GObject.registerClass({
                 "params": {
                     "id": subId,
                     "on": value
-                 }
+                }
             };
 
             if (types.includes('switch')) {
@@ -745,7 +745,7 @@ export const Plugin =  GObject.registerClass({
                     "id": subId,
                     "on": true,
                     "brightness": brightness
-                 }
+                }
             };
 
             if (types.includes('switch')) {
@@ -803,7 +803,7 @@ export const Plugin =  GObject.registerClass({
                     "id": subId,
                     "on": true,
                     "rgb": [value['r'], value['g'], value['b']]
-                 }
+                }
             };
 
             if (types.includes('light')) {
@@ -866,7 +866,7 @@ export const Plugin =  GObject.registerClass({
                     "id": subId,
                     "on": true,
                     "rgb": [value['r'], value['g'], value['b']]
-                 }
+                }
             };
 
             if (types.includes('light')) {
@@ -920,7 +920,7 @@ export const Plugin =  GObject.registerClass({
                 "params": {
                     "id": subId,
                     "pos": value
-                 }
+                }
             };
 
             if (types.includes('cover')) {
@@ -958,7 +958,7 @@ export const Plugin =  GObject.registerClass({
                 "id": 1,
                 "params": {
                     "id": subId
-                 }
+                }
             };
 
             if (types.includes('cover')) {
@@ -996,7 +996,7 @@ export const Plugin =  GObject.registerClass({
                 "id": 1,
                 "params": {
                     "id": subId
-                 }
+                }
             };
 
             if (types.includes('cover')) {

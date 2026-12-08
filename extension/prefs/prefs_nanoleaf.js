@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -124,7 +124,7 @@ export const SmartHomeNanoleaf = GObject.registerClass({
     }
 
     updateUI() {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 
@@ -181,12 +181,12 @@ export const SmartHomeNanoleaf = GObject.registerClass({
         if (monitors.get_n_items() > 1) {
             let i = 0;
             for (const m of monitors) {
-                const { x, y, width, height } = m.get_geometry();
-                const scale = m.get_scale()
+                const r = m.get_geometry();
+                const scale = m.get_scale();
                 displays.push(
                     [
                         i,
-                        `${_("Display")} ${i}: ${width * scale}x${height * scale}`
+                        `${_("Display")} ${i}: ${r.width * scale}x${r.height * scale}`
                     ]
                 );
                 i++;

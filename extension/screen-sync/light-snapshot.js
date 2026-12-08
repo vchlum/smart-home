@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -48,7 +48,7 @@ export const RESTORE_FADE_MS = 800;
 export function snapshotLights(lights, ids) {
     const out = [];
     for (const l of lights ?? []) {
-        if (!ids.includes(l['id'])) {
+        if (! ids.includes(l['id'])) {
             continue;
         }
         const s = {id: l['id'], on: l['on']?.['on'] ?? true};
@@ -77,7 +77,7 @@ export function snapshotLights(lights, ids) {
  */
 export function restoreBody(snap, fadeMs = RESTORE_FADE_MS) {
     const body = {on: {on: snap.on}, dynamics: {duration: fadeMs}};
-    if (!snap.on) {
+    if (! snap.on) {
         return body;
     }
     if (snap.brightness !== undefined) {

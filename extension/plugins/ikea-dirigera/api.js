@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -78,7 +78,7 @@ export const DiscoveryIkeaDirigera = GObject.registerClass({
     _init(props={}) {
         super._init('_ihsp._tcp.local', props);
     }
-})
+});
 
 export const IkeaDirigeraBridge =  GObject.registerClass({
     GTypeName: 'SmartHomeIkeaDirigeraBridgeApi',
@@ -338,12 +338,12 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             }
         }
 
-       if (this._connection && this._connection.get_state() === Soup.WebsocketState.OPEN) {
+        if (this._connection && this._connection.get_state() === Soup.WebsocketState.OPEN) {
             this._connection.close(Soup.WebsocketCloseCode.NO_STATUS, null);
-       }
+        }
 
-       this._connection = null;
-       this._sessionEvents = undefined;
+        this._connection = null;
+        this._sessionEvents = undefined;
     }
 
     _enableEventStreamCallback(session, res) {
@@ -372,7 +372,7 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
         this._connection = connection;
 
         /* no connection or cleared while connecting */
-        if (!this._connection || this._cleared) {
+        if (! this._connection || this._cleared) {
             this._disableEventStream();
             return;
         }
@@ -470,13 +470,13 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             return;
         }
 
-        if (!this._codeVerifier) {
+        if (! this._codeVerifier) {
             Utils.logError("Ikea Dirigera authorization error. Call code challenge first.");
             return;
         }
 
         if (this._authorizeCounter > 55) {
-            this.data = {"error": "timeout reached"}
+            this.data = {"error": "timeout reached"};
             this.emit('authorization-failed');
             return;
         }
@@ -491,7 +491,7 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             "name": hostname,
             "grant_type": "authorization_code",
             "code_verifier": this._codeVerifier
-        }
+        };
 
         this._POST(`${this._url}/oauth/token`, RequestType.AUTHORIZE, data);
 

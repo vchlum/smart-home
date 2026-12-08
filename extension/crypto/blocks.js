@@ -7,7 +7,7 @@
  * 
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -38,7 +38,7 @@ export const createZeroBlock = function(length) {
     let result = [];
 
     for(let i = 0; i < length; i++) {
-      result.push(0x00);
+        result.push(0x00);
     }
 
     return result;
@@ -58,10 +58,9 @@ export const exclusiveOR = function(block0, block1) {
 
 const rightShift = function(block) {
     let carry = 0;
-    let oldCarry = 0;
 
     for(let i = 0; i < block.length; i++) {
-        oldCarry = carry;
+        const oldCarry = carry;
         carry = block[i] & 0x01;
         block[i] = block[i] >> 1;
 
@@ -71,7 +70,7 @@ const rightShift = function(block) {
     }
 
     return block;
-}
+};
 
 export const multiply = function(block0, block1) {
     let v = block1.slice();

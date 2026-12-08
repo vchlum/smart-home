@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -60,7 +60,7 @@ export const FAST_CAPTURE_RETRY_US = 30 * 1000000; /* while on the original meth
  * @return {Object} {pixels, width, height, rowstride, nChannels}
  */
 export async function captureDownscaled(rect, targetWidth, stream) {
-    if (!(rect.width > 0 && rect.height > 0)) {
+    if (! (rect.width > 0 && rect.height > 0)) {
         throw new Error(`invalid capture area ${rect.width}x${rect.height}`);
     }
 
@@ -152,7 +152,7 @@ export class CaptureFallback {
         const nowUs = GLib.get_monotonic_time();
         const retryFast = this._useLegacy && nowUs - this._legacySince >= FAST_CAPTURE_RETRY_US;
 
-        if (!this._useLegacy || retryFast) {
+        if (! this._useLegacy || retryFast) {
             const stream = Gio.MemoryOutputStream.new_resizable();
             try {
                 const img = await captureDownscaled(this._o.rect(), this._o.width, stream);
@@ -228,7 +228,7 @@ export class LegacySpotCapture {
             const scale = 1;
 
             const nowUs = GLib.get_monotonic_time();
-            if (!this._geometry || nowUs - this._lastBorderCheck > 1000000) {
+            if (! this._geometry || nowUs - this._lastBorderCheck > 1000000) {
                 this._lastBorderCheck = nowUs;
                 this._geometry = await Utils.detectBlackBorders(
                     Shell.Screenshot,

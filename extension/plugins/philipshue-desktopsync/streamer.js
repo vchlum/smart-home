@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -149,7 +149,7 @@ export const Streamer =  GObject.registerClass({
      * @return {Object} header - needs concat light data
      */
     createLightMsgHeader(headerType = 'color') {
-        let header = [];
+        let header;
         header = this.string2Hex("HueStream"); /* HueStream */
         header = header.concat([0x02, 0x00]); /* version 2.0 */
         header = header.concat([0x00]); /* sequence number - currently ignored by the bridge */

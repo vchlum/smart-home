@@ -22,7 +22,7 @@
  * @copyright Copyright 2026, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -504,7 +504,7 @@ export function parseMultizoneStatus(status) {
  * @return {Boolean}
  */
 export function isPlaying(media) {
-    return !!media && ['PLAYING', 'BUFFERING'].includes(media.playerState);
+    return !! media && ['PLAYING', 'BUFFERING'].includes(media.playerState);
 }
 
 /**

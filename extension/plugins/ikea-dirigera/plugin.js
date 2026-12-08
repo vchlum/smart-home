@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -40,7 +40,7 @@ import * as SmartHomePanelMenu from '../../smarthome-panelmenu.js';
 import * as Api from './api.js';
 
 const getDirigeraIconFile = {
-	"rooms_arm_chair": "HueIcons/roomsPorch.svg",
+    "rooms_arm_chair": "HueIcons/roomsPorch.svg",
     "rooms_bathtub": "HueIcons/roomsBathroom.svg",
     "rooms_bed": "HueIcons/roomsBedroom.svg",
     "rooms_bedside_table": "HueIcons/roomsBedroom.svg",
@@ -97,7 +97,7 @@ const getDirigeraIconFile = {
     "rooms_washing_machine": "HueIcons/roomsLaundryroom.svg",
     "rooms_weights": "HueIcons/roomsGym.svg",
     "rooms_wrench": "HueIcons/roomsGarage.svg"
-}
+};
 
 export const Plugin =  GObject.registerClass({
     GTypeName: 'SmartHomeIkeaDirigera',
@@ -112,7 +112,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     settingRead(needsRebuild) {
-        if (!this._pluginSettings[this.id]) {
+        if (! this._pluginSettings[this.id]) {
             return needsRebuild; //device is being removed
         }
 
@@ -396,7 +396,7 @@ export const Plugin =  GObject.registerClass({
         out['control-only-on'] = true;
         out['section'] = 'common';
         if (data['deviceType'] === 'outlet') {
-            out['icon'] = `HueIcons/devicesPlug.svg`
+            out['icon'] = `HueIcons/devicesPlug.svg`;
         }
         out['capabilities'] = [];
         if (data['capabilities']) {
@@ -429,7 +429,7 @@ export const Plugin =  GObject.registerClass({
         }
 
         if (data['attributes']['colorMode'] !== undefined) {
-            let r, g, b = [null, null, null];
+            let r, g, b;
             switch (data['attributes']['colorMode']) {
                 case 'color':
                     out['color_mode'] = 'color';
@@ -507,7 +507,7 @@ export const Plugin =  GObject.registerClass({
                 data
             );
 
-            i ++;
+            i++;
             if (i < ids.length) {
                 return GLib.SOURCE_CONTINUE;
             } else {
@@ -589,7 +589,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     colorSingle(id, value) {
-        let [h, s, l] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
+        const [h, s] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
 
         this._bridge.setDevice(
             id,
@@ -598,7 +598,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     colorGroup(id, ids, value) {
-        let [h, s, l] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
+        const [h, s] = Utils.rgbToHsv(value['r'], value['g'], value['b']);
         this.processGroup(
             ids,
             [{"attributes": { "colorHue": h, "colorSaturation": s / 100}}],

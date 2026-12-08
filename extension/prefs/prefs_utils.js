@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -53,43 +53,43 @@ export const NotificationItem = GObject.registerClass({
 }, class NotificationItem extends GObject.Object {});
 
 export function createNotificationLight(widget, notifId, id, title, brightness, color) {
-        let device = new SmartHomeDeviceLight.SmartHomeDeviceLight(
-            'light',
-            id,
-            title,
-            brightness,
-            color,
-            true,
-            true
-        );
+    let device = new SmartHomeDeviceLight.SmartHomeDeviceLight(
+        'light',
+        id,
+        title,
+        brightness,
+        color,
+        true,
+        true
+    );
 
-        device.setUI(
-            widget._notificationSettings[notifId]
-        );
+    device.setUI(
+        widget._notificationSettings[notifId]
+    );
 
-        device.connect(
-            'state-changed',
-            (object) => {
-                widget._notificationSettings[notifId] = object.state;
+    device.connect(
+        'state-changed',
+        (object) => {
+            widget._notificationSettings[notifId] = object.state;
 
-                widget._pluginSettings[widget._id]['notification'] = JSON.stringify(widget._notificationSettings);
-                widget._writeDevicesSettings();
-            }
-        );
+            widget._pluginSettings[widget._id]['notification'] = JSON.stringify(widget._notificationSettings);
+            widget._writeDevicesSettings();
+        }
+    );
 
-        device.connect(
-            'delete-me',
-            (object) => {
-                delete(widget._notificationSettings[notifId]);
-                widget._pluginSettings[widget._id]['notification'] = JSON.stringify(widget._notificationSettings);
-                widget._writeDevicesSettings();
+    device.connect(
+        'delete-me',
+        (object) => {
+            delete (widget._notificationSettings[notifId]);
+            widget._pluginSettings[widget._id]['notification'] = JSON.stringify(widget._notificationSettings);
+            widget._writeDevicesSettings();
 
-                widget._devicesNotification.remove(object);
-            }
-        );
+            widget._devicesNotification.remove(object);
+        }
+    );
 
-        return device;
-    }
+    return device;
+}
 
 export function addNotificationDialog(widget) {
     let stringList = new Gio.ListStore();

@@ -9,7 +9,7 @@
  * @copyright Copyright 2026, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -67,7 +67,7 @@ export const DiscoveryGoogleCast = GObject.registerClass({
     async _discover() {
         this.discoveredDevices = CastV2.collectServices(await this._browse());
     }
-})
+});
 
 /* monotonic time in seconds, the media position is computed from it */
 const now = () => GLib.get_monotonic_time() / 1000000;
@@ -713,7 +713,7 @@ export const CastDevice = GObject.registerClass({
     setMuted(muted) {
         this._send(CastV2.NS_RECEIVER, CastV2.RECEIVER_ID, {
             'type': 'SET_VOLUME',
-            'volume': {'muted': !!muted},
+            'volume': {'muted': !! muted},
             'requestId': this._nextRequestId()
         });
     }
@@ -721,4 +721,4 @@ export const CastDevice = GObject.registerClass({
     clear() {
         this.disconnectDevice();
     }
-})
+});

@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -46,7 +46,7 @@ export const DiscoveryNanoleafs = GObject.registerClass({
     _init(props={}) {
         super._init('_nanoleafapi._tcp.local', props);
     }
-})
+});
 
 export const EventTypes = {
     0: 'unknown',
@@ -54,7 +54,7 @@ export const EventTypes = {
     2: 'layout',
     3: 'effects',
     4: 'touch'
-}
+};
 
 export const EventStateTypes = {
     1: 'on',
@@ -63,7 +63,7 @@ export const EventStateTypes = {
     4: 'saturation',
     5: 'cct',
     6: 'colorMode'
-}
+};
 
 const RequestType = {
     NO_RESPONSE_NEED: 0,
@@ -118,7 +118,7 @@ export const NanoleafDevice =  GObject.registerClass({
 }, class NanoleafDevice extends GObject.Object {
     _init(props={}) {
         this._baseUrl = "http://";
-        this._defaultPort = "16021"
+        this._defaultPort = "16021";
 
         super._init(props);
 
@@ -215,7 +215,7 @@ export const NanoleafDevice =  GObject.registerClass({
         let parsed;
         Utils.logDebug(`Device ${method} responded OK to url: ${url}`);
 
-         try {
+        try {
             this._connected = true;
 
             switch (requestType) {
@@ -379,7 +379,7 @@ export const NanoleafDevice =  GObject.registerClass({
                     this._udp = undefined;
                 }
 
-                if (!this._udp) {
+                if (! this._udp) {
                     Utils.logError("UDP connection to Nanoleaf device not established.");
                     this.emit('udp-stopped');
                     return;
@@ -428,7 +428,7 @@ export const NanoleafDevice =  GObject.registerClass({
     }
 
     sendUDPMsg(data) {
-        if (!this._udp || !this._udpOutputStream) {
+        if (! this._udp || ! this._udpOutputStream) {
             /* socket is down, reconnection is driven by the 'udp-stopped'
                listener; drop this frame instead of racing enableUDP() calls */
             return;
@@ -507,7 +507,7 @@ export const NanoleafDevice =  GObject.registerClass({
             return;
         }
 
-        this._eventStreamUrl = `${this._baseUrl}/${this._authToken}/events?id=1,3`
+        this._eventStreamUrl = `${this._baseUrl}/${this._authToken}/events?id=1,3`;
 
         this._sessionEventstream = Soup.Session.new();
         this._sessionEventstream.timeout = 0;
@@ -711,7 +711,7 @@ export const NanoleafDevice =  GObject.registerClass({
      * @param {Boolean} url to be requested
      * @return {Object} JSON with response
      */
-     _DELETE(url, requestType, synchronous = false) {
+    _DELETE(url, requestType, synchronous = false) {
 
         this._request("DELETE", url, requestType, null, synchronous);
     }
@@ -764,7 +764,7 @@ export const NanoleafDevice =  GObject.registerClass({
         let url = `${this._baseUrl}/${this._authToken}/state`;
         let data = {"hue": { "value": hue }, "sat": { "value": sat }};
 
-        this._PUT(url, RequestType.CHANGE_OCCURRED, data)
+        this._PUT(url, RequestType.CHANGE_OCCURRED, data);
     }
 
     setDeviceHsv(hue, sat, bri) {
@@ -801,7 +801,7 @@ export const NanoleafDevice =  GObject.registerClass({
             "command": "display",
             "animType": enable ? "extControl" : "static",
             "extControlVersion": "v2"
-          }};
+        }};
 
         this._PUT(url, enable ? RequestType.EXT_CONTROL : RequestType.NO_RESPONSE_NEED, data);
     }
@@ -822,7 +822,7 @@ export const NanoleafDevice =  GObject.registerClass({
      * @private
      * @param {Object} request nano type
      */
-     _connectionProblem(requestType) {
+    _connectionProblem(requestType) {
         this.disableUDP();
 
         if (! this._connected) {
@@ -856,4 +856,4 @@ export const NanoleafDevice =  GObject.registerClass({
         this.stopEventStreamRequest();
         this.clearTimers();
     }
-})
+});

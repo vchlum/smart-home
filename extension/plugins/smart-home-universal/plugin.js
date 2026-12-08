@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -67,7 +67,7 @@ export const Plugin =  GObject.registerClass({
                 continue;
             }
 
-            if (!this._pluginSettings[id]) {
+            if (! this._pluginSettings[id]) {
                 return needsRebuild; //device is being removed
             }
         }
@@ -99,9 +99,9 @@ export const Plugin =  GObject.registerClass({
                 if (this.data['groups']) {
                     for (let id in this.data['groups']) {
                         if (id.startsWith(pluginID)) {
-                            delete(this.data['groups'][id]);
+                            delete (this.data['groups'][id]);
                         } else if (this.data['groups'][id]['subnames']) {
-                            delete(this.data['groups'][id]['subnames'][pluginID]);
+                            delete (this.data['groups'][id]['subnames'][pluginID]);
                         }
                     }
                 }
@@ -109,7 +109,7 @@ export const Plugin =  GObject.registerClass({
                 if (this.data['devices']) {
                     for (let id in this.data['devices']) {
                         if (id.startsWith(pluginID)) {
-                            delete(this.data['devices'][id]);
+                            delete (this.data['devices'][id]);
                         }
                     }
                 }
@@ -121,14 +121,14 @@ export const Plugin =  GObject.registerClass({
     }
 
     removePlugin(pluginID) {
-        if (!this._plugins[pluginID]) {
+        if (! this._plugins[pluginID]) {
             return;
         }
 
         this.disconnectPluginSignals(pluginID);
 
-        delete(this._pluginsSignal[pluginID]);
-        delete(this._plugins[pluginID]);
+        delete (this._pluginsSignal[pluginID]);
+        delete (this._plugins[pluginID]);
     }
 
     preparePlugin(settingsRead = false) {
@@ -274,7 +274,7 @@ export const Plugin =  GObject.registerClass({
                     'name': this._plugins[pluginID].data['devices'][deviceID]['name'],
                     'capabilities': this._plugins[pluginID].data['devices'][deviceID]['capabilities'],
                     'associated': []
-                }
+                };
             }
 
             for (let origAssociated of this._plugins[pluginID].data['devices'][deviceID]['associated']) {
@@ -343,7 +343,7 @@ export const Plugin =  GObject.registerClass({
                 groupsIds = groupsIds.concat(this.data['groups'][i]['groupsIds']);
             }
         } else {
-            groupsIds =  this.data['groups'][id]['groupsIds']
+            groupsIds =  this.data['groups'][id]['groupsIds'];
         }
         return groupsIds;
     }

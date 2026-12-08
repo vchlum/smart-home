@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -113,7 +113,7 @@ const alphaOf = (rate) => 1 - Math.exp(-rate);
 
 export function presetFromSlider(value) {
     let v = Number(value);
-    if (!Number.isFinite(v)) {
+    if (! Number.isFinite(v)) {
         v = ANCHORS[1];
     }
     v = Math.min(1, Math.max(0, v));
@@ -336,7 +336,7 @@ export class BlackBarDetector {
             let i = y * img.rowstride + x0 * img.nChannels;
             for (let x = x0; x < x1; x++, i += img.nChannels) {
                 if (img.pixels[i] > t || img.pixels[i + 1] > t || img.pixels[i + 2] > t) {
-                    if (!robust) {
+                    if (! robust) {
                         return false;
                     }
                     bright++;
@@ -503,7 +503,7 @@ export class LabSmoother {
     setTarget(channel, rgb) {
         const lab = this._shape(rgb);
         const state = this._channels.get(channel);
-        if (!state) {
+        if (! state) {
             /* first colour: start there instead of fading in from black */
             this._channels.set(channel, { target: lab, smoothed: lab.slice(), from: lab.slice(), to: lab.slice(), out: lab.slice() });
             return;

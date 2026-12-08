@@ -7,7 +7,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -51,9 +51,9 @@ const ShellVersion = parseFloat(Config.PACKAGE_VERSION);
  * @return {Object} object
  */
 const ColorSelectorButton = GObject.registerClass(
-class ColorSelectorButton extends St.Bin {
+    class ColorSelectorButton extends St.Bin {
 
-    /**
+        /**
      * ColorSelectorButton class initialization
      * 
      * @method _init
@@ -61,41 +61,41 @@ class ColorSelectorButton extends St.Bin {
      * @param {Object} params  
      * @private
      */
-    _init(fileName, params) {
-        let themeContext = St.ThemeContext.get_for_stage(global.stage);
-        params = Params.parse(params, {
-            styleClass: '',
-            reactive: true,
-            buttonWidth: 256,
-            buttonHeight: 256,
-        });
+        _init(fileName, params) {
+            let themeContext = St.ThemeContext.get_for_stage(global.stage);
+            params = Params.parse(params, {
+                styleClass: '',
+                reactive: true,
+                buttonWidth: 256,
+                buttonHeight: 256,
+            });
 
-        super._init({
-            style_class: params.styleClass,
-            reactive: params.reactive,
-            width: params.buttonWidth * themeContext.scaleFactor,
-            height: params.buttonHeight * themeContext.scaleFactor,
-        });
+            super._init({
+                style_class: params.styleClass,
+                reactive: params.reactive,
+                width: params.buttonWidth * themeContext.scaleFactor,
+                height: params.buttonHeight * themeContext.scaleFactor,
+            });
 
-        this.child = null;
-        this.style = `background-image: url("${fileName}");`;
+            this.child = null;
+            this.style = `background-image: url("${fileName}");`;
 
-        this.screenshot = new Screenshot.Screenshot();
-    }
+            this.screenshot = new Screenshot.Screenshot();
+        }
 
-    /**
+        /**
      * Provides color under mouse pointer
      * 
      * @method getColor
      * @return {Object} RGB color
      */
-    async getColor() {
-        let [x, y] = global.get_pointer();
-        let color = await this.screenshot.getColorPixel(x, y);
+        async getColor() {
+            let [x, y] = global.get_pointer();
+            let color = await this.screenshot.getColorPixel(x, y);
 
-        return color;
-    }
-});
+            return color;
+        }
+    });
 
 /**
  * ColorPickerBox class. Creates BoxLayout with color wheel or color box.
@@ -162,7 +162,7 @@ export const ColorPickerBox =  GObject.registerClass({
      * @method createColorBox
      * @return {Object} main box as BoxLayout
      */
-     createColorBox() {
+    createColorBox() {
 
         let signal;
 
@@ -293,14 +293,14 @@ export const ColorPickerBox =  GObject.registerClass({
      * @method disconnectSignals
      * @param {Boolean} disconnect all
      */
-     disconnectSignals() {
+    disconnectSignals() {
         for (let id in this._signals) {
             try {
                 this._signals[id]["object"].disconnect(id);
-                delete(this._signals[id]);
+                delete (this._signals[id]);
             } catch {
                 continue;
             }
         }
     }
-})
+});

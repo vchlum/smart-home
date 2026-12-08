@@ -7,7 +7,7 @@
  * 
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -46,9 +46,9 @@ export const resetBit = function(byteArray, byteIndex, bitIndex) {
 
 export const getBytes = function(numericValue) {
     return [
-      (numericValue & 0xFF000000) >>> 24,
-      (numericValue & 0x00FF0000) >> 16,
-      (numericValue & 0x0000FF00) >> 8,
-      numericValue & 0x000000FF
+        (numericValue & 0xFF000000) >>> 24,
+        (numericValue & 0x00FF0000) >> 16,
+        (numericValue & 0x0000FF00) >> 8,
+        numericValue & 0x000000FF
     ];
 };

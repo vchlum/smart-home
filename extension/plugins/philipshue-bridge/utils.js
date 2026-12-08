@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -80,11 +80,11 @@ export function kelvinToCt(k) {
  * @return {Object} array with [R, G, B]
  */
 export function kelvinToRGB(kelvin) {
-    let tmpCalc = 0;
+    let tmpCalc;
     let tmpKelvin = kelvin;
-    let red = 0;
-    let green = 0;
-    let blue = 0;
+    let red;
+    let green;
+    let blue;
 
     if (tmpKelvin < 1000) {
         tmpKelvin = 1000;
@@ -193,7 +193,7 @@ export function RGBToKelvin(r, g, b) {
         6222: [217,228,255],
         6361: [214,226,255],
         6500: [211,224,255]
-    }
+    };
 
     difference = 255;
     for (let i in whiteTemeratures) {
@@ -278,7 +278,7 @@ export function colorToHueXY(cred, cgreen, cblue) {
     // -Blue: 0.167, 0.04
     let normalizedToOne = [];
     let red;
-    let green
+    let green;
     let blue;
 
     normalizedToOne[0] = (cred / 255);
@@ -289,7 +289,7 @@ export function colorToHueXY(cred, cgreen, cblue) {
     // Make red more vivid
     if (normalizedToOne[0] > 0.04045) {
         red = Math.pow(
-                (normalizedToOne[0] + 0.055) / (1.0 + 0.055), 2.4);
+            (normalizedToOne[0] + 0.055) / (1.0 + 0.055), 2.4);
     } else {
         red = (normalizedToOne[0] / 12.92);
     }
@@ -354,14 +354,14 @@ export function XYBriToColor(x, y, bri) {
     g /= maxValue;
     b /= maxValue;
 
-     /* do not know why thay have if (r < 0) { r = 255 }; this works better */
-    r = r * 255; if (r < 0) { r *= -1 };
-    g = g * 255; if (g < 0) { g *= -1 };
-    b = b * 255; if (b < 0) { b *= -1 };
+    /* do not know why thay have if (r < 0) { r = 255 }; this works better */
+    r = r * 255; if (r < 0) { r *= -1; };
+    g = g * 255; if (g < 0) { g *= -1; };
+    b = b * 255; if (b < 0) { b *= -1; };
 
-    if (r > 255) { r = 0 };
-    if (g > 255) { g = 0 };
-    if (b > 255) { b = 0 };
+    if (r > 255) { r = 0; };
+    if (g > 255) { g = 0; };
+    if (b > 255) { b = 0; };
 
     r = Math.round(r);
     g = Math.round(g);

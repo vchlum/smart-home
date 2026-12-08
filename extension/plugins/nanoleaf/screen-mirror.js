@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -88,7 +88,7 @@ export const ScreenMirror =  GObject.registerClass({
     async _recalculateAll() {
         for (const id of Object.keys(this.subs)) {
             /* cleared meanwhile */
-            if (!this._screenGeometry) {
+            if (! this._screenGeometry) {
                 return;
             }
 
@@ -160,10 +160,10 @@ export const ScreenMirror =  GObject.registerClass({
         const geometry = await this._screenGeometry.getScreenGeometry(data['display']);
 
         /* unsubscribed, resubscribed or destroyed meanwhile */
-        if (this._pending?.[id] !== token || !this._screenGeometry) {
+        if (this._pending?.[id] !== token || ! this._screenGeometry) {
             return;
         }
-        delete(this._pending[id]);
+        delete (this._pending[id]);
 
         const sub = {
             'data': data,
@@ -205,15 +205,15 @@ export const ScreenMirror =  GObject.registerClass({
 
     unsubscribe(id) {
         if (this._pending) {
-            delete(this._pending[id]);
+            delete (this._pending[id]);
         }
 
         const sub = this.subs[id];
-        if (!sub) {
+        if (! sub) {
             return;
         }
 
-        delete(this.subs[id]);
+        delete (this.subs[id]);
         sub['engine'].stop();
     }
 

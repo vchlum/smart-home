@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -95,11 +95,11 @@ export const SyncMusic =  GObject.registerClass({
         const Elements = ['red', 'green', 'blue'];
 
         let avg = 0;
-        freqs.forEach(f => { avg += (f / 80) });
+        freqs.forEach(f => { avg += (f / 80); });
         avg = avg / freqs.length;
         this._avarageFreq += avg;
 
-        this._rndCounter ++;
+        this._rndCounter++;
         if (this._rndCounter >= 10) {
             this._elementCoef = {
                 'red' : 1.0,
@@ -137,7 +137,7 @@ export const SyncMusic =  GObject.registerClass({
             msg = msg.concat(
                 this.createLightMsg(c, red, green, blue)
             );
-            counter ++;
+            counter++;
         }
 
         this.dtls.sendEncrypted(msg);
@@ -145,7 +145,7 @@ export const SyncMusic =  GObject.registerClass({
 
     stopSyncMusic() {
         if (this._gstreamer) {
-            this._gstreamer.stop()
+            this._gstreamer.stop();
             this._gstreamer = null;
         }
     }

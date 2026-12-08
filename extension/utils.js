@@ -81,7 +81,7 @@ export const PLUGIN_ALL_IN_ONE = [
     SETTINGS_NANOLEAF,
     SETTINGS_SHELLY,
     SETTINGS_GOOGLECAST,
-]
+];
 
 export const ALL_DEFAULT_HIDE_UNAVAILABLE = false;
 export const ALL_DEFAULT_SORT_BY_NAME = true;
@@ -133,7 +133,7 @@ export function getDebug() {
  */
 export function logDebug(msg) {
     if (_debug) {
-        console.log(`Smart Home [debug]: ${msg}`)
+        console.log(`Smart Home [debug]: ${msg}`);
     }
 }
 
@@ -181,7 +181,7 @@ export function getShellMonitorSizes() {
     const sizes = [];
     for (const [, , , transform, , monitors] of logicalMonitors) {
         const mode = modes[monitors[0]?.[0]];
-        if (!mode) {
+        if (! mode) {
             return null;
         }
 
@@ -203,7 +203,7 @@ export function getShellMonitorSizes() {
  * @param {String} meassage
  */
 export function logError(msg) {
-    console.error(`Smart Home [error]: ${msg}`)
+    console.error(`Smart Home [error]: ${msg}`);
 }
 
 /**
@@ -246,11 +246,9 @@ export function removeFromArray(arr, remove) {
  * @return {Object} array with [R, G, B]
  */
 export function kelvinToRGB(kelvin) {
-    let tmpCalc = 0;
+    let tmpCalc;
     let tmpKelvin = kelvin;
-    let red = 0;
-    let green = 0;
-    let blue = 0;
+    let red, green, blue;
 
     if (tmpKelvin < 1000) {
         tmpKelvin = 1000;
@@ -380,7 +378,7 @@ export function RGBToKelvin(r, g, b, min = 6500, max = 2200) {
         6222: [217,228,255],
         6361: [214,226,255],
         6500: [211,224,255]
-    }
+    };
 
     difference = 255;
     for (let i in whiteTemeratures) {
@@ -486,7 +484,7 @@ export function rgbToHsv (r, g, b) {
         Math.round(h * 360),
         Math.round(percentRoundFn(s * 100)),
         Math.round(percentRoundFn(v * 100))
-    ]
+    ];
 }
 
 /**
@@ -496,9 +494,9 @@ export function rgbToHsv (r, g, b) {
  * 0 <= r, g, b <= 255
  */
 export function hsvToRgb(h, s, v) {
-    h = h / 360.0
-    s = s / 100.0
-    v = v / 100.0
+    h = h / 360.0;
+    s = s / 100.0;
+    v = v / 100.0;
     let r, g, b, i, f, p, q, t;
     if (arguments.length === 1) {
         s = h.s, v = h.v, h = h.h;
@@ -521,7 +519,7 @@ export function hsvToRgb(h, s, v) {
         Math.round(r * 255),
         Math.round(g * 255),
         Math.round(b * 255)
-    ]
+    ];
 }
 
 /**
@@ -606,8 +604,8 @@ async function compositeToStream(screenshot, stream, texture, x, y, w, h, scale,
 
 async function blackColorTopBottom(screenshot, stream, texture, scale, cursor, x, y, w, h) {
     let color;
-    let topBlack = 0;
-    let bottomBlack = 0;
+    let topBlack;
+    let bottomBlack;
     let tmpY;
 
     const pixbuf = await compositeToStream(
@@ -617,7 +615,7 @@ async function blackColorTopBottom(screenshot, stream, texture, scale, cursor, x
     );
 
     const rowstride = pixbuf.get_rowstride();
-    const n_channels = pixbuf.get_n_channels();
+    //const n_channels = pixbuf.get_n_channels();
     const pixels = pixbuf.get_pixels();
 
     tmpY = 0;
@@ -629,7 +627,7 @@ async function blackColorTopBottom(screenshot, stream, texture, scale, cursor, x
         color[1] = pixels[pixelIndex + 1];
         color[2] = pixels[pixelIndex + 2];
 
-        tmpY ++;
+        tmpY++;
     }
     topBlack = tmpY - 1;
 
@@ -642,7 +640,7 @@ async function blackColorTopBottom(screenshot, stream, texture, scale, cursor, x
         color[1] = pixels[pixelIndex + 1];
         color[2] = pixels[pixelIndex + 2];
 
-        tmpY --;
+        tmpY--;
     }
     bottomBlack = h - tmpY - 1 - 1; // also -1 for starting at 0
 
@@ -651,7 +649,7 @@ async function blackColorTopBottom(screenshot, stream, texture, scale, cursor, x
 
 export async function detectBlackBorders(screenshot, stream, texture, scale, cursor, x, y, w, h) {
     let wThird = Math.round(w/3);
-    let hThird = Math.round(h/3);
+    //let hThird = Math.round(h/3);
 
     let res = [x, y, w, h];
 

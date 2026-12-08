@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -206,7 +206,7 @@ export const PreferencesMain = GObject.registerClass({
                 id = id.join('::');
                 if (universalPluginSettings && ! Object.keys(universalPluginSettings).includes(id)) {
                     this._smartHomeUniversalRows.remove(this._rows[i]);
-                    delete(this._rows[i]);
+                    delete (this._rows[i]);
                 }
             }
         }
@@ -456,7 +456,7 @@ export const PreferencesMain = GObject.registerClass({
         if (object.active) {
             universalPluginSettings[Utils.SETTINGS_NANOLEAF] = {};
         } else {
-            delete(universalPluginSettings[Utils.SETTINGS_NANOLEAF]);
+            delete (universalPluginSettings[Utils.SETTINGS_NANOLEAF]);
         }
 
         this._settings.set_value(
@@ -536,7 +536,7 @@ export const PreferencesMain = GObject.registerClass({
         if (object.active) {
             universalPluginSettings[Utils.SETTINGS_SHELLY] = {};
         } else {
-            delete(universalPluginSettings[Utils.SETTINGS_SHELLY]);
+            delete (universalPluginSettings[Utils.SETTINGS_SHELLY]);
         }
 
         this._settings.set_value(
@@ -597,7 +597,7 @@ export const PreferencesMain = GObject.registerClass({
         if (merge) {
             universalPluginSettings[pluginName] = {};
         } else {
-            delete(universalPluginSettings[pluginName]);
+            delete (universalPluginSettings[pluginName]);
         }
 
         this._settings.set_value(
@@ -701,7 +701,7 @@ export const PreferencesMain = GObject.registerClass({
 
     async createUniversalDevice(id, pluginName, preferencesPage) {
         let device = new Adw.ActionRow();
-        let title = "";
+        let title;
 
         let tmp = id.split('::');
         if (tmp.length > 1) {
@@ -825,15 +825,15 @@ export const PreferencesMain = GObject.registerClass({
                                 rowsObject.remove(object);
                                 preferencesPage.remove(this._pages[pluginID]);
                                 this._pages[pluginID].clear();
-                                delete(this._pages[pluginID]);
-                                delete(this._rows[pluginID]);
-                                delete(this._settingsLoaded[pluginName][id]);
+                                delete (this._pages[pluginID]);
+                                delete (this._rows[pluginID]);
+                                delete (this._settingsLoaded[pluginName][id]);
                                 this.writeSettings();
 
                                 if (this._settingsLoaded[Utils.SETTINGS_SMARTHOME_UNIVERSAL] &&
                                     this._settingsLoaded[Utils.SETTINGS_SMARTHOME_UNIVERSAL][pluginID] !== undefined) {
 
-                                    delete(this._settingsLoaded[Utils.SETTINGS_SMARTHOME_UNIVERSAL][pluginID]);
+                                    delete (this._settingsLoaded[Utils.SETTINGS_SMARTHOME_UNIVERSAL][pluginID]);
                                     this.writeSettings();
                                 }
                             }
@@ -846,7 +846,7 @@ export const PreferencesMain = GObject.registerClass({
             rowsObject.add_row(this._rows[pluginID]);
             preferencesPage.add(devicePage);
         } catch (e) {
-            Utils.logError(`${e}\n${e.stack}`)
+            Utils.logError(`${e}\n${e.stack}`);
         }
     }
 
@@ -913,13 +913,13 @@ export const PreferencesMain = GObject.registerClass({
                 'trashMe',
                 (object) => {
                     rowsObject.remove(object);
-                    delete(this._rows[pluginID]);
+                    delete (this._rows[pluginID]);
                 }
             );
 
             rowsObject.add_row(this._rows[pluginID]);
         } catch (e) {
-            Utils.logError(`${e}\n${e.stack}`)
+            Utils.logError(`${e}\n${e.stack}`);
         }
     }
 
@@ -937,7 +937,7 @@ export const PreferencesMain = GObject.registerClass({
 
             if (existingRow.pluginName === pluginName && existingRow.ip === ip) {
                 rowsObject.remove(this._rows[pluginID]);
-                delete(this._rows[pluginID]);
+                delete (this._rows[pluginID]);
             }
         }
     }
@@ -978,7 +978,7 @@ export const PreferencesMain = GObject.registerClass({
 
     hasAccess(pluginName, deviceSettings) {
         let hasAccess = false;
-        if (!deviceSettings) {
+        if (! deviceSettings) {
             return false;
         }
 
@@ -1180,7 +1180,7 @@ export const PreferencesMain = GObject.registerClass({
                     'port': object.port,
                     'accessToken': object.accessToken,
                     'name': name
-                }
+                };
 
                 let toast = Adw.Toast.new("Connected");
                 toast.set_timeout(3);
@@ -1197,7 +1197,7 @@ export const PreferencesMain = GObject.registerClass({
                 toast.set_timeout(3);
                 this.get_root().add_toast(toast);
             }
-        )
+        );
 
         bridge.getConfig();
 
@@ -1210,7 +1210,7 @@ export const PreferencesMain = GObject.registerClass({
             body: _("Press the button on the bridge and click 'Add'.")
         });
         buttonDialog.add_response('cancel', _("Cancel"));
-	    buttonDialog.add_response('add', _("Add"));
+        buttonDialog.add_response('add', _("Add"));
         buttonDialog.connect(
             "response",
             (__, response) => {
@@ -1219,7 +1219,7 @@ export const PreferencesMain = GObject.registerClass({
                 }
 
                 this._addDialogPhilipsHueBridgeButton(object);
-        });
+            });
         buttonDialog.present(this);
     }
 
@@ -1264,7 +1264,7 @@ export const PreferencesMain = GObject.registerClass({
                     'username': object.username,
                     'clientkey': object.clientkey,
                     'name': name
-                }
+                };
 
                 let toast = Adw.Toast.new(_("Connected"));
                 toast.set_timeout(3);
@@ -1272,7 +1272,7 @@ export const PreferencesMain = GObject.registerClass({
 
                 this.writeSettings();
             }
-        )
+        );
 
         bridge.connect(
             'connection-problem',
@@ -1281,7 +1281,7 @@ export const PreferencesMain = GObject.registerClass({
                 toast.set_timeout(3);
                 this.get_root().add_toast(toast);
             }
-        )
+        );
 
         bridge.createUser();
 
@@ -1329,7 +1329,7 @@ export const PreferencesMain = GObject.registerClass({
                     'registrationId': object.registrationId,
                     'accessToken': object.token,
                     'name': name
-                }
+                };
 
                 let toast = Adw.Toast.new(_("Connected"));
                 toast.set_timeout(3);
@@ -1345,12 +1345,12 @@ export const PreferencesMain = GObject.registerClass({
             toast.set_timeout(3);
             this.get_root().add_toast(toast);
             alert.close();
-        }
+        };
 
         syncbox.connect(
             'registration-failed',
             failed
-        )
+        );
 
         syncbox.createRegistration();
     }
@@ -1383,7 +1383,7 @@ export const PreferencesMain = GObject.registerClass({
                     'auth_token': object.token,
                     'name': name,
                     'group': "undefined"
-                }
+                };
 
                 let toast = Adw.Toast.new(_("Connected"));
                 toast.set_timeout(3);
@@ -1400,7 +1400,7 @@ export const PreferencesMain = GObject.registerClass({
                 toast.set_timeout(3);
                 this.get_root().add_toast(toast);
             }
-        )
+        );
 
         device.authorizate();
 
@@ -1453,7 +1453,7 @@ export const PreferencesMain = GObject.registerClass({
                     'ip': object.ip,
                     'accessToken': object.token,
                     'name': name
-                }
+                };
 
                 let toast = Adw.Toast.new(_("Connected"));
                 toast.set_timeout(3);
@@ -1468,7 +1468,7 @@ export const PreferencesMain = GObject.registerClass({
             toast.set_timeout(3);
             this.get_root().add_toast(toast);
             alert.close();
-        }
+        };
 
         bridge.connect(
             'authorization-failed',
@@ -1497,15 +1497,15 @@ export const PreferencesMain = GObject.registerClass({
             'shelly',
             (object) => {
                 let id = object.data["id"] ? object.data["id"] : null;
-                if (!id && object.data["type"] && object.data["mac"]) {
-                    id = `${object.data["type"]}_${object.data["mac"]}`
+                if (! id && object.data["type"] && object.data["mac"]) {
+                    id = `${object.data["type"]}_${object.data["mac"]}`;
                 }
-                if (!id) {
+                if (! id) {
                     id = object.ip;
                 }
 
                 let name = object.data["name"];
-                if (!name) {
+                if (! name) {
                     name = id;
                 }
 
@@ -1522,7 +1522,7 @@ export const PreferencesMain = GObject.registerClass({
                     'gen': gen.toString(),
                     'group': "undefined",
                     'access': 'true'
-                }
+                };
 
                 let toast = Adw.Toast.new(_("Connected"));
                 toast.set_timeout(3);
@@ -1539,7 +1539,7 @@ export const PreferencesMain = GObject.registerClass({
                 toast.set_timeout(3);
                 this.get_root().add_toast(toast);
             }
-        )
+        );
 
         device.getShelly();
 
@@ -1952,10 +1952,10 @@ export const PreferencesMain = GObject.registerClass({
             website: "https://github.com/vchlum/smart-home",
             issue_url: "https://github.com/vchlum/smart-home/issues",
             developers: ["Václav Chlumský <chlumskyvaclav@gmail.com>",
-"Dhiego Silva https://github.com/dhiegosilva",
-"Swapnil Devesh https://github.com/sidevesh",
-"Anna Simmons https://github.com/LinuxSBC"
-],
+                "Dhiego Silva https://github.com/dhiegosilva",
+                "Swapnil Devesh https://github.com/sidevesh",
+                "Anna Simmons https://github.com/LinuxSBC"
+            ],
             translator_credits: `[DE] Christian Lauinger https://github.com/ChrisLauinger77
 [DE] Christoph Thiede https://github.com/LinqLover
 [PL] Ly https://github.com/pkly`,
@@ -1968,4 +1968,4 @@ export const PreferencesMain = GObject.registerClass({
         about.add_credit_section(_("Contributors"), [""]);*/
         about.present(this);
     }
- });
+});

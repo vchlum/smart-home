@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -155,7 +155,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     settingRead(needsRebuild) {
-        if (!this._pluginSettings[this.id]) {
+        if (! this._pluginSettings[this.id]) {
             return needsRebuild; //device is being removed
         }
 
@@ -217,7 +217,7 @@ export const Plugin =  GObject.registerClass({
                 this._groupsChildren = {};
                 this._lights = {};
                 this._scenes = {};
-                this._effects = {}
+                this._effects = {};
 
                 this.preParseData(this._bridge.data['data']);
 
@@ -518,7 +518,7 @@ export const Plugin =  GObject.registerClass({
     parseLight(data) {
         let id  = data['id'];
         let out = {};
-        let [r, g, b] = [null, null, null];
+        let r, g, b;
 
         if (data['type'] !== 'light') {
             return null;
@@ -638,27 +638,27 @@ export const Plugin =  GObject.registerClass({
     }
 
     brightnessSingle(id, value) {
-        let data = {};
+        let data;
         if (value > 0) {
             data =  {
                 "on": {"on": true},
                 "dimming": {"brightness": value * 100},
-            }
+            };
         } else {
-            data = {"on": {"on": false}}
+            data = {"on": {"on": false}};
         }
         this._bridge.setLight(id, data);
     }
 
     brightnessGroup(id, ids, value) {
-        let data = {};
+        let data;
         if (value > 0) {
             data =  {
                 "on": {"on": true},
                 "dimming": {"brightness": value * 100},
-            }
+            };
         } else {
-            data = {"on": {"on": false}}
+            data = {"on": {"on": false}};
         }
 
         ids = id === '_all_' ? [this._group_all_['grouped_light_id']] : this.data['groups'][id]['services'];
@@ -785,7 +785,7 @@ export const Plugin =  GObject.registerClass({
                 false
             );
 
-            i ++;
+            i++;
             if (i < ids.length) {
                 return GLib.SOURCE_CONTINUE;
             } else {
@@ -815,7 +815,7 @@ export const Plugin =  GObject.registerClass({
                         );
                     }
 
-                    i ++;
+                    i++;
                     if (i < ids.length) {
                         return GLib.SOURCE_CONTINUE;
                     } else {

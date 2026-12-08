@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -77,7 +77,7 @@ export default class SmartHome extends ExtensionPreferences {
      */
     _setupTranslations() {
         const domain = this.metadata['gettext-domain'];
-        if (!domain) {
+        if (! domain) {
             return;
         }
 

@@ -9,7 +9,7 @@
  * @copyright Copyright 2026, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -264,7 +264,7 @@ export const MdnsDiscovery = GObject.registerClass({
 
         this._closeSockets();
     }
-})
+});
 
 /**
  * Base of the device discoveries of the plugins. Browses one DNS-SD
@@ -411,4 +411,4 @@ export const DeviceDiscovery = GObject.registerClass({
             });
         });
     }
-})
+});

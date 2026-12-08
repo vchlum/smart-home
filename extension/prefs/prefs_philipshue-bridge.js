@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -145,7 +145,7 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
     }
 
     updateUI() {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 
@@ -293,7 +293,7 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
         if (object.active) {
             universalPluginSettings[this.pluginID] = {};
         } else {
-            delete(universalPluginSettings[this.pluginID]);
+            delete (universalPluginSettings[this.pluginID]);
         }
 
         this._settings.set_value(
@@ -336,7 +336,7 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
             }
 
             return 0;
-        }
+        };
 
         for (let data of bridge.data['data']) {
             if (data['type'] === 'room' || data['type'] === 'zone') {
@@ -360,7 +360,7 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
             }
 
             if (data['type'] === 'light') {
-                let roomName = this._getRoomNameOfLight(bridge.data['data'], data['id'])
+                let roomName = this._getRoomNameOfLight(bridge.data['data'], data['id']);
                 this._notificationDeviceList.push(
                     {
                         id: data['id'],
@@ -437,10 +437,10 @@ export const SmartHomePhilipsHueBridge = GObject.registerClass({
             if (data['type'] === 'device') {
                 for (let service of data['services']) {
                     if (['light', 'scene'].includes(service['rtype']))
-                    if (service['rid'] === id) {
-                        deviceId = data['id'];
-                        break;
-                    }
+                        if (service['rid'] === id) {
+                            deviceId = data['id'];
+                            break;
+                        }
                 }
             }
         }

@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Dhiego.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -75,9 +75,9 @@ export class MediaGate {
             this._raw = playing;
             this._since = now;
         }
-        if (this._raw && !this._active && now - this._since >= this._startDelay) {
+        if (this._raw && ! this._active && now - this._since >= this._startDelay) {
             this._active = true;
-        } else if (!this._raw && this._active && now - this._since >= this._stopDelay) {
+        } else if (! this._raw && this._active && now - this._since >= this._stopDelay) {
             this._active = false;
         }
         return this._active;

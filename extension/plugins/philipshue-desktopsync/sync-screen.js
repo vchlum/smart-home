@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -104,7 +104,7 @@ export const SyncSceen =  GObject.registerClass({
     }
 
     async initSyncSceen() {
-        if (!this._streaming) {
+        if (! this._streaming) {
             return;
         }
 

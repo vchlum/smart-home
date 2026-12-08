@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -86,7 +86,7 @@ export const SmartHomeDeviceRow = GObject.registerClass({
         this._contextDialog = context;
 
         /* a discovered device that has not been added yet */
-        this._starIcon.visible = discovered && !!addDialog;
+        this._starIcon.visible = discovered && !! addDialog;
 
         if (addDialog) {
             this.action_name = 'add-device.run';

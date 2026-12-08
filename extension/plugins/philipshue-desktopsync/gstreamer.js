@@ -9,7 +9,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -79,8 +79,8 @@ export const GStreamer = GObject.registerClass({
         let _sink = Gst.ElementFactory.make("fakesink", "sink");
         this._pipeline.add(_sink);
 
-        if (!this._src.link(this._spectrum) || !this._spectrum.link(_sink)) {
-                Utils.logError('GStreamer filed to link');
+        if (! this._src.link(this._spectrum) || ! this._spectrum.link(_sink)) {
+            Utils.logError('GStreamer filed to link');
         }
 
         this.setStream();
@@ -196,7 +196,7 @@ export const GStreamer = GObject.registerClass({
                 }
             }
             
-          }
+        }
     }
 
     /**

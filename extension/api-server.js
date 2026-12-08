@@ -10,7 +10,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -137,7 +137,7 @@ function resolveGroupIds(instance, groupId) {
 const deviceActions = {
     'switch': {
         capability: 'switch',
-        run: (instance, id, body) => instance.switchSingle(id, !!body['on'])
+        run: (instance, id, body) => instance.switchSingle(id, !! body['on'])
     },
     'brightness': {
         capability: 'brightness',
@@ -192,7 +192,7 @@ const deviceActions = {
 const groupActions = {
     'switch': {
         capability: 'switch',
-        run: (instance, id, ids, body) => instance.switchGroup(id, ids, !!body['on'])
+        run: (instance, id, ids, body) => instance.switchGroup(id, ids, !! body['on'])
     },
     'brightness': {
         capability: 'brightness',
@@ -321,7 +321,7 @@ export class ApiServer {
                 return {};
             }
             return JSON.parse(text);
-        } catch (e) {
+        } catch {
             return null;
         }
     }
@@ -536,7 +536,7 @@ export class ApiServer {
                 if (id === 'sync-screen' || id === 'sync-music' || id === 'sync-cursor' ||
                     id.startsWith('sync-screen:')) {
 
-                    let on = !!instance.data['devices'][id]['switch'];
+                    let on = !! instance.data['devices'][id]['switch'];
                     modes[id] = on;
                     if (on) {
                         active = true;

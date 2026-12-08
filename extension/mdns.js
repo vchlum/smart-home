@@ -10,7 +10,7 @@
  * @copyright Copyright 2026, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *

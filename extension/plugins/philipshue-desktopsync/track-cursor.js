@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -53,7 +53,7 @@ export const TrackCursor =  GObject.registerClass({
     }
 
     async trackCursor() {
-        if (!this._streaming) {
+        if (! this._streaming) {
             return;
         }
 

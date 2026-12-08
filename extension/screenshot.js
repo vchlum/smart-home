@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -77,7 +77,7 @@ export const Screenshot =  GObject.registerClass({
         color.blue = 0;
         color.alpha = 0;
 
-        if (!this.pixelWithinScreen(x, y)) {
+        if (! this.pixelWithinScreen(x, y)) {
             return color;
         }
 

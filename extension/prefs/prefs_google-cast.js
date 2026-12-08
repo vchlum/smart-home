@@ -8,7 +8,7 @@
  * @copyright Copyright 2026, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -84,7 +84,7 @@ export const SmartHomeGoogleCast = GObject.registerClass({
     }
 
     updateUI() {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 
@@ -144,7 +144,7 @@ export const SmartHomeGoogleCast = GObject.registerClass({
     }
 
     _connectionTimeoutChanged(object) {
-        if (!this._pluginSettings[this._id]) {
+        if (! this._pluginSettings[this._id]) {
             return;
         }
 

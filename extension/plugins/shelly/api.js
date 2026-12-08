@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -45,7 +45,7 @@ export const DiscoveryShelly = GObject.registerClass({
     _init(props={}) {
         super._init('_shelly._tcp.local', props);
     }
-})
+});
 
 const RequestType = {
     SHELLY: 0,
@@ -149,7 +149,7 @@ export const ShellyDevice =  GObject.registerClass({
     _parseResponse(method, url, requestType, data) {
         Utils.logDebug(`Shelly device ${method} responded OK to url: ${url}`);
 
-         try {
+        try {
             this._connected = true;
 
             this.data = JSON.parse(data);
@@ -257,10 +257,7 @@ export const ShellyDevice =  GObject.registerClass({
     }
 
     _addAuthToPostData(data, header) {
-        let tmp = [];
-        let auth = {};
-
-        if (!header) {
+        if (! header) {
             return null;
         }
 
@@ -272,7 +269,7 @@ export const ShellyDevice =  GObject.registerClass({
         let realm = params['realm'];
         let nonce = params['nonce'];
 
-        if (!realm || !nonce) {
+        if (! realm || ! nonce) {
             return null;
         }
 
@@ -281,9 +278,9 @@ export const ShellyDevice =  GObject.registerClass({
             nonce = Number(nonce);
         }
 
-        let cnonce = Math.floor(Math.random() * 899999999)
+        let cnonce = Math.floor(Math.random() * 899999999);
 
-        tmp = [this._username, realm, this._password];
+        let tmp = [this._username, realm, this._password];
         let ha1 = this.hashSHA256(tmp.join(":"));
 
         let ha2 = this.hashSHA256("dummy_method:dummy_uri");
@@ -292,16 +289,14 @@ export const ShellyDevice =  GObject.registerClass({
         let response = [ha1, nonce, "1", cnonce, "auth", ha2];
         response = this.hashSHA256(response.join(":"));
 
-        auth = {
-                "realm": realm,
-                "username": this._username,
-                "nonce": nonce,
-                "cnonce": cnonce,
-                "response": response,
-                "algorithm": "SHA-256"
+        return {
+            "realm": realm,
+            "username": this._username,
+            "nonce": nonce,
+            "cnonce": cnonce,
+            "response": response,
+            "algorithm": "SHA-256"
         };
-
-        return auth;
     }
 
     /**
@@ -353,7 +348,7 @@ export const ShellyDevice =  GObject.registerClass({
      * @param {Boolean} url to be requested
      * @return {Object} JSON with response
      */
-     _DELETE(url, requestType) {
+    _DELETE(url, requestType) {
 
         this._request("DELETE", url, requestType, null);
     }
@@ -395,7 +390,7 @@ export const ShellyDevice =  GObject.registerClass({
      * @private
      * @param {Object} request nano type
      */
-     _connectionProblem(requestType) {
+    _connectionProblem(requestType) {
         this.data = [];
         if (! this._connected) {
             return;
@@ -424,4 +419,4 @@ export const ShellyDevice =  GObject.registerClass({
     clear() {
         this.clearTimers();
     }
-})
+});

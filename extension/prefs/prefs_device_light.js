@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -131,7 +131,7 @@ export const SmartHomeDeviceLight = GObject.registerClass({
 
         let deviceRadioButton = new Gtk.CheckButton();
         if (group) {
-            deviceRadioButton.group = group
+            deviceRadioButton.group = group;
         }
         this.add_suffix(deviceRadioButton);
 
@@ -190,7 +190,7 @@ export const SmartHomeDeviceLight = GObject.registerClass({
                     'red': Math.round(this._deviceColor.rgba.red * 255),
                     'green': Math.round(this._deviceColor.rgba.green * 255),
                     'blue': Math.round(this._deviceColor.rgba.blue * 255)
-                }
+                };
             }
 
             if (this._regexBox.visible) {

@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -315,7 +315,7 @@ export const DTLSClient =  GObject.registerClass({
             null,
             (o, res) =>  {
                 this._connection = this._clientSocket.connect_finish(res);
-                if (!this._connection) {
+                if (! this._connection) {
                     Utils.logError("DTLS connection to bridge not established.");
                     return;
                 }
@@ -359,7 +359,7 @@ export const DTLSClient =  GObject.registerClass({
                 /* the cancelled write is still pending for a moment */
                 let retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDSHAKE_RETRY_GAP_MS, () => {
                     this._timers = Utils.removeFromArray(this._timers, retryId);
-                    this._initiateHandshake(++ attemptCounter);
+                    this._initiateHandshake(++attemptCounter);
                     return GLib.SOURCE_REMOVE;
                 });
                 this._timers.push(retryId);
@@ -428,7 +428,7 @@ export const DTLSClient =  GObject.registerClass({
                     this._outputStream.write_all_finish(res);
                 } catch (e) {
                     /* cancelled by a handshake retry or on disconnect */
-                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    if (! e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                         Utils.logDebug(`DTLS write failed: ${e}`);
                     }
                     return;
@@ -462,8 +462,6 @@ export const DTLSClient =  GObject.registerClass({
                 try {
                     fillSize = this._dataInputStream.fill_finish(res);
                 } catch (e) {
-                    fillSize = 0;
-
                     if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.PENDING)) {
                         Utils.logDebug(`DTLS client is already reading, skipping.`);
                         return;
@@ -512,7 +510,7 @@ export const DTLSClient =  GObject.registerClass({
      * @return {Object} array of bytes
      */
     _createRecordHeader(packet, length) {
-        let message = []
+        let message = [];
 
         /* concent type */
         message = message.concat(uintToArray(packet["cType"], 8));
@@ -542,13 +540,12 @@ export const DTLSClient =  GObject.registerClass({
      */
     _createHandshakeClientHelloBody(packet) {
         let handshakeBody = [];
-        let time = [];
 
         /* protocol version */
         handshakeBody = handshakeBody.concat(uintToArray(this._protocolVersion, 16));
 
         /* time */
-        time = uintToArray(0, 32);
+        let time = uintToArray(0, 32);
         handshakeBody = handshakeBody.concat(time);
 
         /* random */
@@ -565,14 +562,14 @@ export const DTLSClient =  GObject.registerClass({
         }
         handshakeBody = handshakeBody.concat(packet["random"]);
 
-         /* session ID */
-         if (packet["sessionId"] === 0) {
+        /* session ID */
+        if (packet["sessionId"] === 0) {
             handshakeBody = handshakeBody.concat(uintToArray(0, 8));
-         } else {
+        } else {
             let sessionIDbytes = this.bytesUpToArray(packet["sessionId"]);
             handshakeBody = handshakeBody.concat(uintToArray(sessionIDbytes.length, 8));
             handshakeBody = handshakeBody.concat(sessionIDbytes);
-         }
+        }
 
         /* cookie */
         if (packet["cookie"] === 0) {
@@ -583,7 +580,7 @@ export const DTLSClient =  GObject.registerClass({
         }
 
         /* cipher suites */
-        let cipherSuitesBytes = uintToArray(this._cipherSuites, 16)
+        let cipherSuitesBytes = uintToArray(this._cipherSuites, 16);
         handshakeBody = handshakeBody.concat(uintToArray(cipherSuitesBytes.length, 16));
         handshakeBody = handshakeBody.concat(cipherSuitesBytes);
 
@@ -653,9 +650,7 @@ export const DTLSClient =  GObject.registerClass({
      * @return {Object} hash
      */
     PRF(secret , label, seed) {
-        let res = [];
-        res = this.P_hash(secret, stringToArray(label).concat(seed));
-        return res;
+        return this.P_hash(secret, stringToArray(label).concat(seed));
     }
 
     /**
@@ -667,8 +662,6 @@ export const DTLSClient =  GObject.registerClass({
      * @return {Object} array of bytes
      */
     _createHandshakeFinishedBody(packet) {
-        let handshakeBody = [];
-
         let preMasterSecret = [];
 
         preMasterSecret = preMasterSecret.concat(uintToArray(this._psk.length / 2, 16));
@@ -713,7 +706,7 @@ export const DTLSClient =  GObject.registerClass({
             sha256(handshakeMsg)
         );
 
-        handshakeBody = finishMsg.slice(0,12);
+        let handshakeBody = finishMsg.slice(0,12);
 
         this._loghex("master key: ", this._masterSecret);
         this._loghex("key block: ", this._keyBlock);
@@ -734,7 +727,7 @@ export const DTLSClient =  GObject.registerClass({
      */
     _createHandshake(packet) {
         let handshakeMsg = [];
-        let handshakeBody = [];
+        let handshakeBody;
 
         switch (packet["hType"]) {
             case handshakeType.CLIENT_HELLO:
@@ -790,7 +783,7 @@ export const DTLSClient =  GObject.registerClass({
      */
     _createPacket(packet) {
         let message = [];
-        let body = [];
+        let body;
 
         switch (packet["cType"]) {
             case contentType.HANDSHAKE:
@@ -824,7 +817,7 @@ export const DTLSClient =  GObject.registerClass({
     popNextN(msg, n) {
         let popped = [];
         for (let i = 0; i < n; i++) {
-            popped.push(msg.shift())
+            popped.push(msg.shift());
         }
         return popped;
     }
@@ -967,8 +960,7 @@ export const DTLSClient =  GObject.registerClass({
      * @param {Object} packet with data
      */
     _handleResponseHandshake(packet) {
-        let msg = [];
-        let responsePacket = [];
+        let responsePacket;
 
         switch(packet["hType"]) {
             case handshakeType.SERVER_HELLO:
@@ -988,9 +980,7 @@ export const DTLSClient =  GObject.registerClass({
                 responsePacket["handshakeSeq"] = 1;
                 responsePacket["cookie"] = packet["cookie"];
 
-                msg = this._createPacket(responsePacket);
-
-                this._sendMsg(msg, null);
+                this._sendMsg(this._createPacket(responsePacket), null);
                 break;
 
             case handshakeType.FINISHED:
@@ -1042,7 +1032,7 @@ export const DTLSClient =  GObject.registerClass({
      * @param {String} array of bytes to be printed in hex format
      */
     _loghex(msg, a) {
-        if (!Utils.getDebug()) {
+        if (! Utils.getDebug()) {
             return;
         }
 
@@ -1066,7 +1056,7 @@ export const DTLSClient =  GObject.registerClass({
      * @param {String} array msg in bytes
      */
     _logDecryptionData(peer, packet, msg) {
-        if (!Utils.getDebug()) {
+        if (! Utils.getDebug()) {
             return;
         }
 
@@ -1095,12 +1085,12 @@ export const DTLSClient =  GObject.registerClass({
             nonce = this._serverIV.concat(epochAndSeq);
             this._loghex("server nonce (IV): ", nonce);
 
-            encryptedMsg = msg.slice(8, msg.length - this._serverWriteKey.length)
+            encryptedMsg = msg.slice(8, msg.length - this._serverWriteKey.length);
         } else {
             nonce = this._clientIV.concat(epochAndSeq);
             this._loghex("client nonce (IV): ", nonce);
 
-            encryptedMsg = msg.slice(8, msg.length - this._clientWriteKey.length)
+            encryptedMsg = msg.slice(8, msg.length - this._clientWriteKey.length);
         }
         
         this._loghex("encrypted msg: ", encryptedMsg);
@@ -1140,7 +1130,7 @@ export const DTLSClient =  GObject.registerClass({
 
             encryptedMsg = encrypted.cipherText.concat(encrypted.authenticationTag);
         } catch (e) {
-                Utils.logError("hue encryption error: " + e);
+            Utils.logError("hue encryption error: " + e);
         }
 
         encryptedMsg = epochAndSeq.concat(encryptedMsg);
@@ -1149,27 +1139,23 @@ export const DTLSClient =  GObject.registerClass({
     }
 
     _decryptMsg(packet, msg) {
-        let decryptedMsg = [];
         let epochAndSeq = msg.slice(0, 8);
         let tag = msg.slice(msg.length - this._serverWriteKey.length, msg.length);
         let nonce = this._serverIV.concat(epochAndSeq);
-        let encryptedMsg = msg.slice(8, msg.length - this._serverWriteKey.length)
+        let encryptedMsg = msg.slice(8, msg.length - this._serverWriteKey.length);
 
         let aad = epochAndSeq.slice();
         aad = aad.concat(uintToArray(packet["cType"], 8));
         aad = aad.concat(uintToArray(this._protocolVersion, 16));
         aad = aad.concat(uintToArray(encryptedMsg.length, 16));
 
-        decryptedMsg = gcm.authenticatedDecryption(
+        return gcm.authenticatedDecryption(
             encryptedMsg,
             aad,
             nonce,
             tag,
             this._serverWriteKey
         );
-
-
-        return decryptedMsg;
     }
 
     /**
@@ -1221,7 +1207,7 @@ export const DTLSClient =  GObject.registerClass({
                 } catch (e) {
                     /* cancelled on disconnect, or the network went away: the next
                      * frame (or the reconnect logic) takes over */
-                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    if (! e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                         Utils.logDebug(`DTLS write failed: ${e}`);
                     }
                 }
@@ -1239,4 +1225,4 @@ export const DTLSClient =  GObject.registerClass({
 
         this._timers = [];
     }
-})
+});

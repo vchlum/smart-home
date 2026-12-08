@@ -8,7 +8,7 @@
  * @copyright Copyright 2025, Václav Chlumský.
  */
 
- /**
+/**
  * @license
  * The MIT License (MIT)
  *
@@ -89,7 +89,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     settingRead(needsRebuild) {
-        if (!this._pluginSettings[this.id]) {
+        if (! this._pluginSettings[this.id]) {
             return needsRebuild; //device is being removed
         }
 
@@ -118,7 +118,7 @@ export const Plugin =  GObject.registerClass({
         const mediaOnly = this._pluginSettings[this.id]['media-only'] === 'true';
         if (mediaOnly !== this._mediaOnly) {
             this._mediaOnly = mediaOnly;
-            if (!mediaOnly) {
+            if (! mediaOnly) {
                 this._mediaOptionOff();
             }
         }
@@ -186,7 +186,7 @@ export const Plugin =  GObject.registerClass({
             'stream-disabled',
             () => {
                 /* a duplicate or late answer */
-                if (!this.streamer) {
+                if (! this.streamer) {
                     Utils.logDebug('stream-disabled without a running stream, ignored.');
                     return;
                 }
@@ -199,13 +199,13 @@ export const Plugin =  GObject.registerClass({
                 /* stopped by someone else: stop following media */
                 if (this._mediaPausing) {
                     this._mediaPausing = false;
-                } else if (this._mediaArmed && !this.restartFunction) {
+                } else if (this._mediaArmed && ! this.restartFunction) {
                     Utils.logDebug('media sync: stream ended by someone else, no longer following media');
                     this._disarmMedia(false, true);
                 }
 
                 /* put the lights back as before the media sync (if remembered) */
-                if (!this.restartFunction) {
+                if (! this.restartFunction) {
                     this._restoreLights();
                 }
 
@@ -289,7 +289,7 @@ export const Plugin =  GObject.registerClass({
         let changed = false;
         for (const id of this._displays) {
             const device = this.data?.['devices']?.[id];
-            if (!device) {
+            if (! device) {
                 continue;
             }
 
@@ -316,7 +316,7 @@ export const Plugin =  GObject.registerClass({
     _displayName(i) {
         let size = this._physicalSizes[i];
 
-        if (!size) {
+        if (! size) {
             /* mutter data not available (yet): logical size x scale,
              * correct with the logical layout mode */
             const geometry = global.display.get_monitor_geometry(i);
@@ -360,7 +360,7 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-mode'],
             'switch': false,
             'icon': "HueIcons/otherWatchingMovie.svg"
-        }
+        };
 
         this._displays = [];
         let n_monitors = global.display.get_n_monitors();
@@ -377,7 +377,7 @@ export const Plugin =  GObject.registerClass({
                     'groups': ['syncdesktop-mode'],
                     'switch': false,
                     'icon': "HueIcons/otherWatchingMovie.svg"
-                }
+                };
             }
         }
 
@@ -389,7 +389,7 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-mode'],
             'switch': false,
             'icon': "HueIcons/otherMusic.svg"
-        }
+        };
 
         this.data['devices']['sync-cursor'] = {
             'type': 'device',
@@ -399,7 +399,7 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-mode'],
             'switch': false,
             'icon': "HueIcons/routinesLocation.svg"
-        }
+        };
 
         this.data['devices']['brightness'] = {
             'type': 'device',
@@ -409,7 +409,7 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-control'],
             'brightness': this._brightness,
             'icon': "HueIcons/routinesDaytime.svg"
-        }
+        };
 
         this.data['devices']['intensity'] = {
             'type': 'device',
@@ -419,7 +419,7 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-control'],
             'position': this._intensity,
             'icon': "HueSyncbox/intensity-high.svg"
-        }
+        };
     }
 
     /**
@@ -565,9 +565,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     parseEntertainment(data) {
-        let out = {};
-
-        out = {
+        return {
             'type': 'device',
             'section': 'static',
             'name': data['metadata']['name'],
@@ -575,8 +573,6 @@ export const Plugin =  GObject.registerClass({
             'groups': ['syncdesktop-entertainment-areas'],
             'icon': "HueIcons/otherWatchingMovie.svg"
         };
-
-        return out;
     }
 
     disconnectBridgeSignals() {
@@ -818,20 +814,20 @@ export const Plugin =  GObject.registerClass({
             ? `sync-screen:${this._streamParameter}`
             : 'sync-screen';
 
-        if (!this._mediaWatcher) {
+        if (! this._mediaWatcher) {
             this._mediaWatcher = new MediaWatcher.MediaWatcher((active) => this._mediaChanged(active));
         }
 
         const watcher = this._mediaWatcher;
         await watcher.start();
-        if (!this._mediaArmed || watcher !== this._mediaWatcher) {
+        if (! this._mediaArmed || watcher !== this._mediaWatcher) {
             return;     /* switched off while looking for players */
         }
 
         if (watcher.active) {
             this._mediaStart();
         } else {
-            if (!quiet) {
+            if (! quiet) {
                 Main.notify(
                     "Smart Home",
                     this._("Waiting for sound or media to play. The screen sync starts with the video, game or music.")
@@ -853,7 +849,7 @@ export const Plugin =  GObject.registerClass({
     _rearmMedia() {
         const id = this._mediaRearm;
         this._mediaRearm = null;
-        if (!id || !this._mediaOnly || this._mediaArmed || this.streamer) {
+        if (! id || ! this._mediaOnly || this._mediaArmed || this.streamer) {
             return;
         }
 
@@ -865,7 +861,7 @@ export const Plugin =  GObject.registerClass({
 
     _mediaChanged(active) {
         Utils.logDebug(`media sync: media ${active ? 'playing' : 'stopped'}`);
-        if (!this._mediaArmed) {
+        if (! this._mediaArmed) {
             return;
         }
 
@@ -877,8 +873,8 @@ export const Plugin =  GObject.registerClass({
     }
 
     _mediaStart() {
-        if (this.streamer || !this._requestedAreaId || this._mediaStarting) {
-            Utils.logDebug(`media sync: not starting (streamer=${!!this.streamer}, area=${this._requestedAreaId}, starting=${this._mediaStarting})`);
+        if (this.streamer || ! this._requestedAreaId || this._mediaStarting) {
+            Utils.logDebug(`media sync: not starting (streamer=${!! this.streamer}, area=${this._requestedAreaId}, starting=${this._mediaStarting})`);
             return;
         }
 
@@ -924,16 +920,16 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _mediaRefreshed() {
-        if (!this._mediaRefreshing) {
+        if (! this._mediaRefreshing) {
             return;
         }
         this._mediaRefreshing = false;
 
-        if (!this._mediaArmed || this.streamer || !this._mediaWatcher?.active) {
+        if (! this._mediaArmed || this.streamer || ! this._mediaWatcher?.active) {
             return;
         }
 
-        if (!this._someStreamAcive) {
+        if (! this._someStreamAcive) {
             this._mediaStart();
             return;
         }
@@ -941,7 +937,7 @@ export const Plugin =  GObject.registerClass({
         Utils.logDebug(`media sync: the area is used by another application, looking again in ${MEDIA_RETRY_MS / 1000} s`);
         this._mediaRetryTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MEDIA_RETRY_MS, () => {
             this._mediaRetryTimer = null;
-            if (this._mediaArmed && !this.streamer && this._mediaWatcher?.active) {
+            if (this._mediaArmed && ! this.streamer && this._mediaWatcher?.active) {
                 this._mediaRefresh();
             }
             return GLib.SOURCE_REMOVE;
@@ -949,7 +945,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     _lightsSnapshotReceived() {
-        if (!this._mediaStarting) {
+        if (! this._mediaStarting) {
             return;
         }
         const area = (this._entertainmentData ?? []).find((d) => d['id'] === this._requestedAreaId);
@@ -963,11 +959,11 @@ export const Plugin =  GObject.registerClass({
             GLib.Source.remove(this._snapshotTimer);
             this._snapshotTimer = null;
         }
-        if (!this._mediaStarting) {
+        if (! this._mediaStarting) {
             return;
         }
         this._mediaStarting = false;
-        if (!this._mediaArmed || this.streamer || this._someStreamAcive) {
+        if (! this._mediaArmed || this.streamer || this._someStreamAcive) {
             Utils.logDebug('media sync: start dropped, the state changed while waiting for the light snapshot');
             return;
         }
@@ -1013,7 +1009,7 @@ export const Plugin =  GObject.registerClass({
     _restoreLights() {
         const snapshot = this._lightSnapshot;
         this._lightSnapshot = null;
-        if (!snapshot || snapshot.length === 0) {
+        if (! snapshot || snapshot.length === 0) {
             return;
         }
 
@@ -1021,7 +1017,7 @@ export const Plugin =  GObject.registerClass({
         const next = () => {
             this._restoreTimer = null;
             const s = this._restoreQueue.shift();
-            if (!this._bridge || !s) {
+            if (! this._bridge || ! s) {
                 return GLib.SOURCE_REMOVE;
             }
             this._bridge.setLight(s.id, LightSnapshot.restoreBody(s), false);
@@ -1101,7 +1097,7 @@ export const Plugin =  GObject.registerClass({
             GLib.Source.remove(this._mediaRetryTimer);
             this._mediaRetryTimer = null;
         }
-        if (!keepSnapshot) {
+        if (! keepSnapshot) {
             this._lightSnapshot = null;
         }
         if (this._snapshotTimer) {
@@ -1126,7 +1122,7 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _mediaOptionOff() {
-        const waiting = this._mediaArmed && !this.streamer;
+        const waiting = this._mediaArmed && ! this.streamer;
         this._disarmMedia();
         if (waiting) {
             this.changeStream('sync-screen');
@@ -1147,7 +1143,7 @@ export const Plugin =  GObject.registerClass({
                 case 'sync-music':
                 case 'sync-cursor':
                     /* a running or stopping media sync restores the lights */
-                    this._disarmMedia(true, !!this._currentAreaId || this._mediaPausing);
+                    this._disarmMedia(true, !! this._currentAreaId || this._mediaPausing);
                     if (this._currentAreaId) {
                         this._bridge.disableStream(this._currentAreaId);
                         this._currentAreaId = null;
@@ -1158,7 +1154,7 @@ export const Plugin =  GObject.registerClass({
             }
         }
 
-        if (!this.streamer && this._someStreamAcive) {
+        if (! this.streamer && this._someStreamAcive) {
             Main.notify(
                 "Smart Home",
                 this._("Some other stream is active. Disable it first.")
@@ -1216,7 +1212,7 @@ export const Plugin =  GObject.registerClass({
     sceneGroup = this.sceneSingle;
 
     _runOnStart() {
-        if (!this._onLoginSettings) {
+        if (! this._onLoginSettings) {
             return;
         }
 
@@ -1279,14 +1275,14 @@ export const Plugin =  GObject.registerClass({
     async _shutdownRequests(bridge, areaId, lights) {
         if (areaId) {
             Utils.logDebug(`Shutting down ${this.id} ${areaId}`);
-            if (!await bridge.disableStreamDetached(areaId)) {
+            if (! await bridge.disableStreamDetached(areaId)) {
                 return;
             }
         }
 
         /* the bridge leaves the lamps at the last streamed colour */
         for (const s of lights) {
-            if (!await bridge.setLightDetached(s.id, LightSnapshot.restoreBody(s, 0))) {
+            if (! await bridge.setLightDetached(s.id, LightSnapshot.restoreBody(s, 0))) {
                 Utils.logDebug(`Philips Hue desktop sync ${this.id}: lights not restored, the bridge does not answer.`);
                 return;
             }
