@@ -861,7 +861,7 @@ export const PreferencesMain = GObject.registerClass({
 
             let deviceSettings = settings;
             let addDialog = this._checkForAddDialog(pluginName, deviceSettings);
-            let deviceRow = new SmartHomeDeviceRow(pluginName, pluginID, id, deviceSettings, addDialog, this);
+            let deviceRow = new SmartHomeDeviceRow(pluginName, pluginID, id, deviceSettings, addDialog, this, true);
 
             switch (pluginName) {
                 case Utils.SETTINGS_HOMEASSISTANT:

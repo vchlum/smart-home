@@ -49,6 +49,7 @@ import * as Utils from '../utils.js';
  * @param {Object} deviceSettings
  * @param {Object} addDialog
  * @param {Object} context
+ * @param {Boolean} discovered
  */
 export const SmartHomeDeviceRow = GObject.registerClass({
     GTypeName: 'SmartHomeDeviceRow',
@@ -75,7 +76,7 @@ export const SmartHomeDeviceRow = GObject.registerClass({
         return klass;
     }
 
-    _init(pluginName, pluginID, id, deviceSettings, addDialog, context) {
+    _init(pluginName, pluginID, id, deviceSettings, addDialog, context, discovered = false) {
         super._init();
         this.pluginName = pluginName;
         this.ip = deviceSettings['ip'];
@@ -85,8 +86,8 @@ export const SmartHomeDeviceRow = GObject.registerClass({
         this._addDialog = addDialog;
         this._contextDialog = context;
 
-        /* a discovered Google Cast device that has not been added yet */
-        this._starIcon.visible = pluginName === Utils.SETTINGS_GOOGLECAST && !!addDialog;
+        /* a discovered device that has not been added yet */
+        this._starIcon.visible = discovered && !!addDialog;
 
         if (addDialog) {
             this.action_name = 'add-device.run';
