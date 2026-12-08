@@ -356,8 +356,7 @@ export const DTLSClient =  GObject.registerClass({
             if (this._handshakeInProgress) {
                 this._ouputCancelleable.cancel();
 
-                /* GIO keeps the cancelled write pending until it has finished: a new write
-                 * started right now fails with "stream has a pending operation" */
+                /* the cancelled write is still pending for a moment */
                 let retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HANDSHAKE_RETRY_GAP_MS, () => {
                     this._timers = Utils.removeFromArray(this._timers, retryId);
                     this._initiateHandshake(++ attemptCounter);
@@ -428,8 +427,7 @@ export const DTLSClient =  GObject.registerClass({
                 try {
                     this._outputStream.write_all_finish(res);
                 } catch (e) {
-                    /* cancelled by a handshake retry or on disconnect: the retry (or the end of
-                     * the connection) takes over, so this message is not followed up */
+                    /* cancelled by a handshake retry or on disconnect */
                     if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
                         Utils.logDebug(`DTLS write failed: ${e}`);
                     }

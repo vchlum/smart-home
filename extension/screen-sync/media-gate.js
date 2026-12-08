@@ -33,14 +33,8 @@
  * THE SOFTWARE.
  */
 /**
- * When screen sync should run while "Sync only while media plays" is on. Pure logic (no GLib),
- * so it can be tested: feed it whether a media player is playing and the time, it says whether
- * the sync should be active.
- *
- *  - start after the media has been playing for startDelayMs (a click or a short blip does not
- *    wake the lights);
- *  - stop only after it has been not playing for stopDelayMs (a pause, a quiet scene, switching
- *    tracks or videos does not drop the sync); the same grace as the Android app.
+ * Debounces the playing state: active after playing for startDelayMs,
+ * inactive after not playing for stopDelayMs. No GLib, testable.
  */
 export const MEDIA_START_DELAY_MS = 1500;
 export const MEDIA_STOP_DELAY_MS = 8000;
@@ -53,8 +47,7 @@ export class MediaGate {
     }
 
     /**
-     * Start from a known state without delays (e.g. when the sync is switched on while a
-     * video is already playing).
+     * Sets the state without delays.
      *
      * @method reset
      * @param {Boolean} playing media playing now

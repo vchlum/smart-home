@@ -280,32 +280,25 @@ export function trimeanRGB(img, rect, maxSamples = OFFICIAL.trimeanMaxSamples) {
 
 /**
  * Black bar detection modes ("Black bar detection" in prefs):
- *  - 'robust'   (default) tolerates noise and subtitles, reacts within seconds, see BlackBarDetector
- *  - 'official' exactly the Hue Sync for PC algorithm
+ *  - 'robust'   (default) tolerates noise and subtitles, see BlackBarDetector
+ *  - 'official' the Hue Sync for PC algorithm
  */
 export const BLACK_BAR_MODES = ['robust', 'official'];
 export const BLACK_BAR_DEFAULT = 'robust';
 
 /**
- * Letterbox / pillarbox detection, so lamps follow the real picture and not black bars.
+ * Letterbox / pillarbox detection. Rows (columns) are tested in the middle
+ * 40..60 % band, a line is black when its channels are <= 9.
  *
- * Both modes test rows (columns) only in the middle 40..60 % band, and a line is black when its
- * channels are <= 9 (OFFICIAL.blackBarColorThreshold).
+ * 'official': a bar counts if present in each of the last 200 frames,
+ * fully black frames are skipped.
  *
- * 'official': a bar size is only trusted when it was present in every one of the last 200 frames
- * (so content is never cropped because of one dark frame; bars disappear immediately when the
- * picture fills again). Fully black frames are skipped: they carry no information about bars.
- *
- * 'robust' (same idea, fewer ways to lose the crop):
- *  - a line is black when at most 5 % of its pixels are brighter (noise, compression, logos);
- *  - a bar is trusted when it was present in every informative frame of the last windowMs
- *    (at least minFrames of them), in time instead of frame counts, so it is ready after
- *    seconds whatever the capture rate;
- *  - frames that say nothing about bars (all black, fades, or "bars" covering more than 60 % of
- *    the screen = a dark scene) are skipped, and the window only advances while there is
- *    picture (gaps count at most 250 ms), so a fade to black keeps the crop;
- *  - letterbox / pillarbox bars are symmetric: the larger side counts, so subtitles drawn into
- *    the lower bar (common with cinema films) do not cancel the detection.
+ * 'robust':
+ *  - a line is black when at most 5 % of its pixels are brighter
+ *  - a bar counts if present in every informative frame of the last windowMs
+ *    (at least minFrames)
+ *  - black frames, fades and "bars" over 60 % of the screen are skipped
+ *  - the larger of the two opposite bars counts (subtitles in the lower bar)
  */
 export class BlackBarDetector {
     /**

@@ -47,9 +47,8 @@ import * as MediaWatcher from '../../screen-sync/media-watcher.js';
 import * as LightSnapshot from '../../screen-sync/light-snapshot.js';
 import * as ScreenGeometry from '../../screen-geometry.js';
 
-const MEDIA_RETRY_MS = 30000;      /* while another application streams to the area: look again this often */
-/* the bridge runs its own "when syncing stops" action (Hue app setting, not in the API) about
- * 1.7 s after a stream ends; the lights are restored after it, so that action does not override them */
+const MEDIA_RETRY_MS = 30000;      /* retry while another application streams to the area */
+/* the bridge runs its own "when syncing stops" action ~1.7 s after a stream ends, restore after it */
 const RESTORE_DELAY_MS = 3000;
 
 export const Plugin =  GObject.registerClass({
@@ -186,7 +185,7 @@ export const Plugin =  GObject.registerClass({
         signal = this._bridge.connect(
             'stream-disabled',
             () => {
-                /* a duplicate or late answer: there is no stream of ours it could be about */
+                /* a duplicate or late answer */
                 if (!this.streamer) {
                     Utils.logDebug('stream-disabled without a running stream, ignored.');
                     return;
@@ -194,13 +193,10 @@ export const Plugin =  GObject.registerClass({
 
                 this._destroyStreamer();
 
-                /* The area data cached before may say "active" (refreshed while streaming, e.g. by
-                 * opening the menu): it would look like another application streams and keep
-                 * "Sync only while media plays" from ever starting again. */
+                /* cached data may still say "active", it would block the next media start */
                 this._markAreaInactive(this._streamedAreaId);
 
-                /* "Sync only while media plays": stopped by us (media stopped) or restarting for
-                 * another area is expected; the bridge ending it ends the waiting too */
+                /* stopped by someone else: stop following media */
                 if (this._mediaPausing) {
                     this._mediaPausing = false;
                 } else if (this._mediaArmed && !this.restartFunction) {
@@ -208,8 +204,7 @@ export const Plugin =  GObject.registerClass({
                     this._disarmMedia(false, true);
                 }
 
-                /* whoever ended it (media stopped, user switched off, bridge): the lights go back to
-                 * how they were before the media-triggered sync; nothing to do without a snapshot */
+                /* put the lights back as before the media sync (if remembered) */
                 if (!this.restartFunction) {
                     this._restoreLights();
                 }
@@ -237,8 +232,7 @@ export const Plugin =  GObject.registerClass({
                     this._destroyStreamer();
                 }
 
-                /* a lost connection is not a decision of the user: follow the media again once the
-                 * bridge answers (see _rearmMedia), with the lights remembered before the sync */
+                /* follow media again once the bridge answers, see _rearmMedia() */
                 const followMedia = this._mediaArmed;
                 this._disarmMedia(false, true);
                 this._mediaRearm = followMedia;
@@ -429,7 +423,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * The stream of an area ended: its cached entertainment data must not report it as active.
+     * Marks the area as not streaming in the cached data.
      *
      * @method _markAreaInactive
      * @param {String} areaId entertainment area
@@ -534,7 +528,7 @@ export const Plugin =  GObject.registerClass({
             }
             this.data['devices'][id]['switch'] = true;
         } else if (this._mediaArmed && this.data['devices'][this._mediaArmed]) {
-            /* waiting for media: the switch stays on, the mode says why nothing is streaming */
+            /* waiting for media */
             this.data['devices'][this._mediaArmed]['switch'] = true;
             this.data['groups']['syncdesktop-mode']['name'] = `${this._('Screen')}: ${this._('waiting for media')}`;
             this.data['groups']['syncdesktop-mode']['icon'] = "HueIcons/otherWatchingMovie.svg";
@@ -686,7 +680,7 @@ export const Plugin =  GObject.registerClass({
             }
         }
 
-        /* no restore here: it waits for the bridge's own stop action on a timer, which must not outlive disable */
+        /* the restore runs on a timer, it must not outlive disable */
         this._dropLightRestore();
 
         this._bridge.clear();
@@ -814,9 +808,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * "Sync only while media plays": instead of streaming at once, wait for a media player to
-     * play (see screen-sync/media-watcher.js). The lights stream while media plays and are handed
-     * back (stream stopped) when it stops; the switch stays on until the user switches it off.
+     * "Sync only while media plays": see MediaWatcher.
      *
      * @method _armMedia
      * @private
@@ -845,7 +837,7 @@ export const Plugin =  GObject.registerClass({
                     this._("Waiting for sound or media to play. The screen sync starts with the video, game or music.")
                 );
             }
-            /* after a lost connection: the lights of the interrupted sync (nothing otherwise) */
+            /* lights of a sync interrupted by a lost connection */
             this._restoreLights();
             this._updateData(this._entertainmentData);
             this.dataReady();
@@ -853,8 +845,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * The bridge answers again after a lost connection: go back to following the media if the
-     * sync was waiting for or following media before (and the user did not switch it off since).
+     * Follows media again after a lost connection, if it did before.
      *
      * @method _rearmMedia
      * @private
@@ -891,30 +882,29 @@ export const Plugin =  GObject.registerClass({
             return;
         }
 
-        /* the data says another application streams to this area: it may be out of date, or that
-         * application may end soon, so ask the bridge and look again (see _mediaRefreshed) */
+        /* the area looks busy: the data may be old, ask again, see _mediaRefreshed() */
         if (this._someStreamAcive) {
             Utils.logDebug('media sync: the area looks busy, asking the bridge again');
             this._mediaRefresh();
             return;
         }
 
-        /* remember the lights first: while streaming, the bridge ignores normal commands */
+        /* remember the lights first, the bridge ignores light commands while streaming */
         this._mediaStarting = true;
-        if (this._lightSnapshot) {      /* kept from an interrupted sync: that is the state to go back to */
+        if (this._lightSnapshot) {      /* kept from an interrupted sync */
             this._mediaStartNow();
             return;
         }
         this._bridge.getLights();
         this._snapshotTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
             this._snapshotTimer = null;
-            this._mediaStartNow();      /* no answer: sync anyway, the lights just stay as they end */
+            this._mediaStartNow();      /* no answer: sync without a snapshot */
             return GLib.SOURCE_REMOVE;
         });
     }
 
     /**
-     * Ask the bridge for fresh area data because a start was blocked by "another stream is active".
+     * Asks for fresh area data, a start was blocked by another stream.
      *
      * @method _mediaRefresh
      * @private
@@ -928,8 +918,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Fresh area data arrived. If a start was waiting for it: start when the area is free now, or
-     * look again in MEDIA_RETRY_MS while the media still plays (the other application may end).
+     * Fresh area data: starts if the area is free, otherwise retries in MEDIA_RETRY_MS.
      *
      * @method _mediaRefreshed
      * @private
@@ -989,8 +978,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * The bridge did not complete the DTLS handshake (the client already retried): start the
-     * stream once more, then give up instead of leaving a stream that never shows anything.
+     * The DTLS handshake failed: restarts the stream once, then gives up.
      *
      * @method _streamFailed
      * @private
@@ -1016,8 +1004,8 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Put the lights back to how they were before the media-triggered sync (after the bridge
-     * left streaming mode and applied its own stop action), one light every 110 ms: the bridge takes about 10 commands a second.
+     * Restores the lights after RESTORE_DELAY_MS, one light every 110 ms
+     * (the bridge takes about 10 commands a second).
      *
      * @method _restoreLights
      * @private
@@ -1044,7 +1032,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Stop a restore in progress and forget the remembered lights.
+     * Stops a restore in progress and forgets the remembered lights.
      *
      * @method _dropLightRestore
      * @private
@@ -1060,8 +1048,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Takes the lights to put back on shutdown and stops a restore in progress: the lights
-     * remembered for a running stream and the ones the restore had not reached yet.
+     * Stops a restore in progress and returns the lights still to restore.
      *
      * @method _takeLightsToRestore
      * @private
@@ -1096,12 +1083,11 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Stop following media (switched off, option off, lost connection).
+     * Stops following media.
      *
      * @method _disarmMedia
      * @param {Boolean} refresh update the menu
-     * @param {Boolean} keepSnapshot a stream is ending: keep the remembered lights, they are put
-     *                  back when the bridge confirms it
+     * @param {Boolean} keepSnapshot keep the remembered lights for the restore
      * @private
      */
     _disarmMedia(refresh = true, keepSnapshot = false) {
@@ -1134,7 +1120,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * The option was switched off while the sync was waiting for media: start it right away.
+     * The option was switched off while waiting for media: starts the sync now.
      *
      * @method _mediaOptionOff
      * @private
@@ -1160,7 +1146,7 @@ export const Plugin =  GObject.registerClass({
                 case 'sync-screen':
                 case 'sync-music':
                 case 'sync-cursor':
-                    /* a media-triggered stream that is running (or being stopped) hands the lights back */
+                    /* a running or stopping media sync restores the lights */
                     this._disarmMedia(true, !!this._currentAreaId || this._mediaPausing);
                     if (this._currentAreaId) {
                         this._bridge.disableStream(this._currentAreaId);
@@ -1281,10 +1267,8 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Stops the stream and puts the lights back, one request after another: the bridge ignores
-     * light commands while the area streams and takes only about 10 commands a second.
-     * Best effort, the session may end before all requests are sent. Stops at the first request
-     * that fails, the bridge does not answer or is busy.
+     * Stops the stream, then restores the lights one request after another.
+     * Best effort, stops at the first failed request.
      *
      * @method _shutdownRequests
      * @param {Object} bridge kept for the requests, the plugin may be destroyed meanwhile

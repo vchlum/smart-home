@@ -34,12 +34,8 @@
  */
 
 /**
- * When the screen sync ends, the Hue Bridge leaves every lamp at its last streamed colour. For
- * "Sync only while media plays" the lights should go back to how they were, so: take a snapshot
- * of the area's lights (CLIP v2 light resources) before the stream starts, and put it back after
- * it stopped (the bridge ignores normal light commands while it streams).
- *
- * Pure functions, no GLib: they only turn bridge data into snapshots and requests.
+ * The bridge leaves the lamps at the last streamed colour: the lights are
+ * remembered before a stream and restored after it. No GLib, testable.
  */
 export const RESTORE_FADE_MS = 800;
 
@@ -82,7 +78,7 @@ export function snapshotLights(lights, ids) {
 export function restoreBody(snap, fadeMs = RESTORE_FADE_MS) {
     const body = {on: {on: snap.on}, dynamics: {duration: fadeMs}};
     if (!snap.on) {
-        return body;            /* it was off: switch it off, nothing else to restore */
+        return body;
     }
     if (snap.brightness !== undefined) {
         body.dimming = {brightness: snap.brightness};

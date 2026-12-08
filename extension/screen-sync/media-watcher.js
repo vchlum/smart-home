@@ -2,7 +2,7 @@
 
 /**
  * extension smart-home
- * media playback detection (MPRIS) for "Sync only while media plays"
+ * media playback detection (MPRIS and audio output) for "Sync only while media plays"
  *
  * @author Dhiego
  * @copyright Copyright 2026, Dhiego.
@@ -38,7 +38,7 @@ import GLib from 'gi://GLib';
 import {MediaGate} from './media-gate.js';
 import * as Utils from '../utils.js';
 
-/* The GNOME volume library (what the system menu uses); optional: without it only MPRIS counts */
+/* optional: without Gvc only MPRIS is watched */
 let Gvc = null;
 try {
     Gvc = (await import('gi://Gvc')).default;
@@ -54,16 +54,11 @@ const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 const PROPS_IFACE = 'org.freedesktop.DBus.Properties';
 
 /**
- * Tells whether media is playing, for "Sync only while media plays". Two signals, either one counts:
- *  - audio: any output of the sound server (PipeWire / PulseAudio) is RUNNING, i.e. some
- *    application plays sound right now: videos, games, music, web players, whatever the app.
- *    Like Android's "music or game audio is active". A silent scene keeps its stream open, so it
- *    still counts; an output goes IDLE a few seconds after the sound ends.
- *  - MPRIS: a media player on the session bus (browsers, VLC, Spotify...) reports
- *    PlaybackStatus "Playing", which also catches videos without a sound track.
+ * Tells whether media is playing. Either counts:
+ *  - audio: a sink of the sound server is RUNNING
+ *  - MPRIS: a player reports PlaybackStatus "Playing" (also videos without sound)
  *
- * The callback gets true / false when the sync should start / stop (see MediaGate for the delays,
- * which also keep short system sounds and pauses from switching the sync).
+ * The callback gets true / false when the sync should start / stop, delayed by MediaGate.
  */
 export class MediaWatcher {
     /**
@@ -129,7 +124,7 @@ export class MediaWatcher {
         if (Gvc) {
             this._mixer = new Gvc.MixerControl({name: 'Smart Home media detection'});
             this._mixer.open();
-            /* output states are polled (cheap); MPRIS changes arrive as signals */
+            /* sink states are polled, MPRIS changes come as signals */
             this._audioTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AUDIO_POLL_MS, () => {
                 this._evaluate();
                 return GLib.SOURCE_CONTINUE;
@@ -177,7 +172,7 @@ export class MediaWatcher {
                 }
             }
         } catch (e) {
-            /* no session bus answer: nothing is playing as far as we can tell */
+            /* no answer: treated as nothing playing */
         }
         await this._mixerReady();
         if (!this._bus) {
@@ -186,7 +181,7 @@ export class MediaWatcher {
         this._gate.reset(this.playing, this._now());
     }
 
-    /** wait (at most 1.5 s) until the sound server connection is ready, so active is right from the start */
+    /** waits at most 1.5 s for the sound server connection */
     _mixerReady() {
         const mixer = this._mixer;
         if (!mixer || mixer.get_state() === Gvc.MixerControlState.READY) {
@@ -195,7 +190,7 @@ export class MediaWatcher {
         return new Promise((resolve) => {
             let sig = 0;
             let timer = 0;
-            /* also called by destroy(), so neither the timer nor the signal outlives the watcher */
+            /* also called by destroy() */
             const finish = () => {
                 if (this._mixerWaitFinish !== finish) {
                     return;
