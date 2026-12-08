@@ -90,6 +90,13 @@ See the [API documentation](API.md) for details on available endpoints and usage
   - `node --test tests/*.test.mjs` (Node 20.6 or newer, no dependencies; run with Node 24)
   - The plugin tests run the real Philips Hue desktop sync plugin against a fake bridge, with GNOME Shell and GIO replaced by small stubs (`tests/harness`)
 
+## Linting
+  - Install Node and npm, e.g. on Arch Linux: `sudo pacman -S nodejs npm`
+  - Install ESLint and its plugins: `npm ci`
+  - Run ESLint on the extension code: `npm run lint`
+  - Any error or warning fails the run; CI runs the same check on every push and pull request to `main`
+  - Fix the formatting issues ESLint can fix by itself: `npx eslint extension --fix`
+
 ## Install dependencies
   - These are only required to install from source
   - `make`

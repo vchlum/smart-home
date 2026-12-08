@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "lint": "eslint extension --max-warnings 0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  }
+}
