@@ -17,6 +17,7 @@ export class PhilipsHueBridge {
         this.calls = [];                /* every request the plugin made */
         this.ignoredLights = [];        /* light commands sent while the area was still streaming */
         this.latency = 50;
+        this.reachable = true;          /* answers detached requests (shutdown, disable) */
         this.lights = [{id: LIGHT_ID, on: {on: true}, dimming: {brightness: 80}, color: {xy: {x: 0.3, y: 0.3}}}];
         bridges.push(this);
     }
@@ -43,11 +44,17 @@ export class PhilipsHueBridge {
     setConnectionTimeout() {}
     clear() {}
     /** like the real bridge: light commands are ignored while the area streams */
-    setLight(id, body, change = true, synchronous = false) {
-        this.calls.push(['setLight', id, body, synchronous]);
+    setLight(id, body, change = true, detached = false) {
+        this.calls.push(['setLight', id, body, detached]);
         if (this.areaStatus === 'active') {
             this.ignoredLights.push(id);
         }
+    }
+
+    /** answered later like setLight(), resolves to whether the bridge answered OK */
+    setLightDetached(id, body) {
+        this.setLight(id, body, false, true);
+        return new Promise((resolve) => this._later(() => resolve(this.reachable)));
     }
 
     keepEventStreamRequest() {
@@ -106,12 +113,19 @@ export class PhilipsHueBridge {
         });
     }
 
-    disableStream(id, synchronous = false) {
-        this.calls.push(['disableStream', id, synchronous]);
-        if (synchronous) {              /* answered at once, nothing is parsed or emitted */
-            this.areaStatus = 'inactive';
-            return;
-        }
+    /** nothing is parsed or emitted, resolves to whether the bridge answered OK */
+    disableStreamDetached(id) {
+        this.calls.push(['disableStreamDetached', id]);
+        return new Promise((resolve) => this._later(() => {
+            if (this.reachable) {
+                this.areaStatus = 'inactive';
+            }
+            resolve(this.reachable);
+        }));
+    }
+
+    disableStream(id) {
+        this.calls.push(['disableStream', id]);
         this._later(() => {
             this.areaStatus = 'inactive';
             this.data = [{data: [{id: 'ok'}]}];

@@ -892,23 +892,34 @@ export const Plugin =  GObject.registerClass({
             return;
         }
 
+        let lights = [];
         for (let id in this._onLoginSettings) {
             let device = this._onLoginSettings[id];
-            if (device['switch']) {
-                switch (device['type']) {
-                    case 'light':
-                        this._bridge.setLight(
-                            id,
-                            {"on": {"on": false}},
-                            false,
-                            true
-                        );
-                        break;
+            if (device['switch'] && device['type'] === 'light') {
+                lights.push(id);
+            }
+        }
 
-                    case 'scene':
-                    default:
-                        break;
-                }
+        this._switchOffLights(this._bridge, lights).catch(
+            e => Utils.logError(`Philips Hue bridge ${this.id} shutdown failed: ${e}`)
+        );
+    }
+
+    /**
+     * Switches the lights off one after another (the bridge takes only about
+     * 10 commands a second). Best effort, the session may end before all
+     * requests are sent. Stops at the first request that fails.
+     *
+     * @method _switchOffLights
+     * @param {Object} bridge kept for the requests, the plugin may be destroyed meanwhile
+     * @param {Array} lights light ids
+     * @private
+     */
+    async _switchOffLights(bridge, lights) {
+        for (let id of lights) {
+            if (! await bridge.setLightDetached(id, {"on": {"on": false}})) {
+                Utils.logDebug(`Philips Hue bridge ${this.id}: lights not switched off, the bridge does not answer.`);
+                return;
             }
         }
     }

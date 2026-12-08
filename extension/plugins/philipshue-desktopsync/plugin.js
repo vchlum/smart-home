@@ -681,10 +681,12 @@ export const Plugin =  GObject.registerClass({
 
         if (this.streamer) {
             this._destroyStreamer();
-            this._bridge.disableStream(this._currentAreaId, true);
+            if (this._currentAreaId) {
+                this._bridge.disableStreamDetached(this._currentAreaId);
+            }
         }
 
-        /* no restore here: it would block the shell (e.g. on screen lock), see _runOnShutdown */
+        /* no restore here: it waits for the bridge's own stop action on a timer, which must not outlive disable */
         this._dropLightRestore();
 
         this._bridge.clear();
@@ -1058,14 +1060,14 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Put the lights back right now, with synchronous requests: only for shutdown, where nothing
-     * may wait for a timer. Covers the lights remembered for a running stream and the ones
-     * a restore in progress had not reached yet.
+     * Takes the lights to put back on shutdown and stops a restore in progress: the lights
+     * remembered for a running stream and the ones the restore had not reached yet.
      *
-     * @method _restoreLightsNow
+     * @method _takeLightsToRestore
      * @private
+     * @return {Array} light snapshots
      */
-    _restoreLightsNow() {
+    _takeLightsToRestore() {
         if (this._restoreTimer) {
             GLib.Source.remove(this._restoreTimer);
             this._restoreTimer = null;
@@ -1081,9 +1083,7 @@ export const Plugin =  GObject.registerClass({
         this._lightSnapshot = null;
         this._restoreQueue = [];
 
-        for (const s of lights.values()) {
-            this._bridge.setLight(s.id, LightSnapshot.restoreBody(s, 0), false, true);
-        }
+        return [...lights.values()];
     }
 
     _mediaStop() {
@@ -1272,15 +1272,41 @@ export const Plugin =  GObject.registerClass({
     }
 
     _runOnShutdown() {
-        /* disable streaming */
-        if (this._currentAreaId) {
-            Utils.logDebug(`Shutting down ${this.id} ${this._currentAreaId}`);
-            this._bridge.disableStream(this._currentAreaId, true);
-            this._currentAreaId = null;
+        const areaId = this._currentAreaId;
+        this._currentAreaId = null;
+
+        this._shutdownRequests(this._bridge, areaId, this._takeLightsToRestore()).catch(
+            e => Utils.logError(`Philips Hue desktop sync ${this.id} shutdown failed: ${e}`)
+        );
+    }
+
+    /**
+     * Stops the stream and puts the lights back, one request after another: the bridge ignores
+     * light commands while the area streams and takes only about 10 commands a second.
+     * Best effort, the session may end before all requests are sent. Stops at the first request
+     * that fails, the bridge does not answer or is busy.
+     *
+     * @method _shutdownRequests
+     * @param {Object} bridge kept for the requests, the plugin may be destroyed meanwhile
+     * @param {String|null} areaId streaming entertainment area
+     * @param {Array} lights light snapshots
+     * @private
+     */
+    async _shutdownRequests(bridge, areaId, lights) {
+        if (areaId) {
+            Utils.logDebug(`Shutting down ${this.id} ${areaId}`);
+            if (!await bridge.disableStreamDetached(areaId)) {
+                return;
+            }
         }
 
         /* the bridge leaves the lamps at the last streamed colour */
-        this._restoreLightsNow();
+        for (const s of lights) {
+            if (!await bridge.setLightDetached(s.id, LightSnapshot.restoreBody(s, 0))) {
+                Utils.logDebug(`Philips Hue desktop sync ${this.id}: lights not restored, the bridge does not answer.`);
+                return;
+            }
+        }
     }
 
     onShutdown = this._runOnShutdown;

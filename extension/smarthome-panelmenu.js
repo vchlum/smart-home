@@ -341,7 +341,12 @@ export const SmartHomePanelMenu = GObject.registerClass({
         this.requestRebuild();
     }
 
-    _dbusShutdown() {
+    _dbusShutdown(connection, sender, path, iface, signal, params) {
+        /* logind sends PrepareForShutdown(false) when a shutdown is cancelled */
+        if (signal === 'PrepareForShutdown' && ! params.deepUnpack()[0]) {
+            return;
+        }
+
         if (this.onShutdown) { this.onShutdown(); };
     }
 

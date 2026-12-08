@@ -18,7 +18,7 @@ globalThis.global = {display: {
 globalThis.__errors = [];
 
 const {Plugin} = await import('../extension/plugins/philipshue-desktopsync/plugin.js');
-const {bridges, AREA_ID} = await import('./harness/stubs/bridge.mjs');
+const {bridges, AREA_ID, LIGHT_ID} = await import('./harness/stubs/bridge.mjs');
 const {watchers} = await import('./harness/stubs/media-watcher.mjs');
 const {instances} = await import('./harness/stubs/streamers.mjs');
 const Main = await import('./harness/stubs/main.mjs');
@@ -155,31 +155,74 @@ test('media sync: switching off while only waiting for media changes nothing on 
     assert.equal(restored(bridge).length, 0, 'the lights were never touched');
 });
 
-test('media sync: shutdown while streaming restores the lights at once (synchronous requests)', async () => {
+/* light-2 as a second light of the area */
+function addSecondLight(plugin, bridge) {
+    bridge.lights.push({id: 'light-2', on: {on: true}, dimming: {brightness: 30}, color: {xy: {x: 0.5, y: 0.4}}});
+    plugin._entertainmentData[0]['light_services'].push({rid: 'light-2', rtype: 'light'});
+}
+
+test('media sync: shutdown while streaming stops the stream, then restores the lights (not blocking)', async () => {
     const {plugin, bridge, clock} = await setup();
+    addSecondLight(plugin, bridge);
     plugin.switchSingle('sync-screen', true);
     await clock.advance(100);
     watchers[0].setPlaying(true);
     await clock.advance(3000);
     assert.equal(live().length, 1);
 
-    plugin.onShutdown();                                /* no time passes: the session is going down */
+    plugin.onShutdown();
 
+    assert.equal(restored(bridge).length, 0, 'nothing is sent before the stream is stopped');
+    await clock.advance(50);                            /* the bridge answers the stop */
     assert.equal(bridge.areaStatus, 'inactive');
+    assert.equal(restored(bridge).length, 1, 'one light after another');
+    await clock.advance(50);                            /* the bridge answers the first light */
     const calls = restored(bridge);
-    assert.equal(calls.length, 1, 'the light is put back');
-    assert.equal(calls[0][3], true, 'with a synchronous request');
-    assert.deepEqual(calls[0][2].dimming, {brightness: 80});
+    assert.equal(calls.length, 2, 'both lights are put back');
+    assert.ok(calls.every((c) => c[3]), 'with detached requests');
+    assert.deepEqual(calls.find((c) => c[1] === LIGHT_ID)[2].dimming, {brightness: 80});
     assert.deepEqual(bridge.ignoredLights, [], 'only after the stream was stopped');
 
     plugin.onShutdown();
-    assert.equal(restored(bridge).length, 1, 'a second call restores nothing twice');
+    await clock.advance(1000);
+    assert.equal(restored(bridge).length, 2, 'a second call restores nothing twice');
+});
+
+test('media sync: shutdown with an unreachable bridge sends no light requests', async () => {
+    const {plugin, bridge, clock} = await setup();
+    addSecondLight(plugin, bridge);
+    plugin.switchSingle('sync-screen', true);
+    await clock.advance(100);
+    watchers[0].setPlaying(true);
+    await clock.advance(3000);
+
+    bridge.reachable = false;
+    plugin.onShutdown();
+    await clock.advance(1000);
+
+    assert.ok(bridge.calls.some((c) => c[0] === 'disableStreamDetached'));
+    assert.equal(restored(bridge).length, 0, 'stopping the stream failed: no light request follows');
+});
+
+test('media sync: shutdown stops restoring at the first light the bridge does not answer', async () => {
+    const {plugin, bridge, clock} = await setup();
+    addSecondLight(plugin, bridge);
+    plugin.switchSingle('sync-screen', true);
+    await clock.advance(100);
+    watchers[0].setPlaying(true);
+    await clock.advance(3000);
+
+    plugin.onShutdown();
+    await clock.advance(50);                            /* the stream is stopped */
+    bridge.reachable = false;
+    await clock.advance(1000);
+
+    assert.equal(restored(bridge).length, 1, 'one failed request, the other light is not tried');
 });
 
 test('media sync: shutdown while a restore is half done finishes it', async () => {
     const {plugin, bridge, clock} = await setup();
-    bridge.lights.push({id: 'light-2', on: {on: true}, dimming: {brightness: 30}, color: {xy: {x: 0.5, y: 0.4}}});
-    plugin._entertainmentData[0]['light_services'].push({rid: 'light-2', rtype: 'light'});
+    addSecondLight(plugin, bridge);
     plugin.switchSingle('sync-screen', true);
     await clock.advance(100);
     const w = watchers[0];
@@ -191,7 +234,8 @@ test('media sync: shutdown while a restore is half done finishes it', async () =
     assert.equal(restored(bridge).length, 1, 'restore is under way: one of two lights');
 
     plugin.onShutdown();
-    assert.equal(restored(bridge).length, 2, 'the other light is restored at once');
+    await clock.advance(50);
+    assert.equal(restored(bridge).length, 2, 'the other light is restored');
     assert.equal(restored(bridge)[1][3], true);
     await clock.advance(5000);
     assert.equal(restored(bridge).length, 2, 'and no timer restores it again');
@@ -206,10 +250,11 @@ test('media sync: extension disabled while streaming stops the stream without bl
 
     plugin.destroy();
 
-    assert.equal(bridge.areaStatus, 'inactive');
-    assert.equal(restored(bridge).length, 0, 'no synchronous restore on disable (e.g. screen lock)');
+    assert.ok(bridge.calls.some((c) => c[0] === 'disableStreamDetached'), 'the stream is stopped');
+    assert.equal(restored(bridge).length, 0, 'no restore on disable (e.g. screen lock)');
 
     await clock.advance(5000);
+    assert.equal(bridge.areaStatus, 'inactive');
     assert.equal(restored(bridge).length, 0, 'no restore left behind on a timer');
 });
 

@@ -247,14 +247,14 @@ export const PhilipsHueBridge =  GObject.registerClass({
         this._session.timeout = value;
     }
 
-    _POST(url, requestType, data, synchronous = false) {
+    _POST(url, requestType, data) {
 
-        return this._request("POST", url, requestType, data, synchronous);
+        return this._request("POST", url, requestType, data);
     }
 
-    _PUT(url, requestType, data, synchronous = false) {
+    _PUT(url, requestType, data) {
 
-        return this._request("PUT", url, requestType, data, synchronous);
+        return this._request("PUT", url, requestType, data);
     }
 
     _GET(url, requestType) {
@@ -322,16 +322,7 @@ export const PhilipsHueBridge =  GObject.registerClass({
         }
     }
 
-    _request(method, url, requestType, data, synchronous = false,  counter = 0) {
-        if (this._ip === null) {
-            Utils.logError(`Philips Hue API is missing IP address.`);
-            return;
-        }
-
-        if (counter > 2) {
-            return;
-        }
-
+    _newMessage(method, url, requestType, data) {
         Utils.logDebug(`Philips Hue API: ${method} request, url: ${url} data: ${JSON.stringify(data)}`);
 
         let msg = Message.new(method, url);
@@ -350,14 +341,52 @@ export const PhilipsHueBridge =  GObject.registerClass({
             );
         }
 
-        if (synchronous) {
-            try {
-                this._session.send(msg, null);
-            } catch (e) {
-                Utils.logError("synchronous send error: " + e);
+        return msg;
+    }
+
+    /**
+     * Sends a request without the usual handling of the answer: no signal,
+     * no retry timer, no change of the connection state. For the last
+     * requests on disable or shutdown, which must neither block the shell
+     * nor leave anything behind.
+     *
+     * @method _requestDetached
+     * @private
+     * @return {Promise} resolves to true if the bridge answered OK, never rejects
+     */
+    _requestDetached(method, url, data) {
+        return new Promise((resolve) => {
+            if (this._ip === null) {
+                resolve(false);
+                return;
             }
+
+            let msg = this._newMessage(method, url, RequestType.NO_RESPONSE_NEED, data);
+
+            this._session.send_and_read_async(msg, Soup.MessagePriority.NORMAL, null, (session, res) => {
+                try {
+                    session.send_and_read_finish(res);
+                    resolve(msg.get_status() === Soup.Status.OK);
+                } catch (e) {
+                    /* also "too many requests": Soup does not know status 429 */
+                    Utils.logDebug(`Philips Hue API: ${method} ${url} failed: ${e.message}`);
+                    resolve(false);
+                }
+            });
+        });
+    }
+
+    _request(method, url, requestType, data, counter = 0) {
+        if (this._ip === null) {
+            Utils.logError(`Philips Hue API is missing IP address.`);
             return;
         }
+
+        if (counter > 2) {
+            return;
+        }
+
+        let msg = this._newMessage(method, url, requestType, data);
 
         this._session.send_and_read_async(
             msg,
@@ -374,7 +403,7 @@ export const PhilipsHueBridge =  GObject.registerClass({
                         GLib.PRIORITY_DEFAULT,
                         Math.round((Math.random() * 300) + 100),
                         () => {
-                            this._request(method, url, requestType, data, synchronous, ++counter);
+                            this._request(method, url, requestType, data, ++counter);
 
                             this._timers = Utils.removeFromArray(this._timers, timerId);
                             return GLib.SOURCE_REMOVE;
@@ -623,11 +652,26 @@ export const PhilipsHueBridge =  GObject.registerClass({
         this._PUT(url, requestType, data)
     }
 
-    disableStream(id, synchronous = false, requestType = RequestType.ENTERTAIMENT_STREAM_DISABLED) {
+    disableStream(id, requestType = RequestType.ENTERTAIMENT_STREAM_DISABLED) {
         let url = `${this._url}/resource/entertainment_configuration/${id}`;
         let data = {"action": "stop"}
 
-        this._PUT(url, requestType, data, synchronous)
+        this._PUT(url, requestType, data)
+    }
+
+    /**
+     * Stops the stream, see "_requestDetached()".
+     *
+     * @method disableStreamDetached
+     * @param {String} id entertainment configuration
+     * @return {Promise} resolves to true if the bridge answered OK
+     */
+    disableStreamDetached(id) {
+        return this._requestDetached(
+            "PUT",
+            `${this._url}/resource/entertainment_configuration/${id}`,
+            {"action": "stop"}
+        );
     }
 
     /** all lights, answered with 'lights-snapshot' (to remember them before a stream) */
@@ -662,8 +706,20 @@ export const PhilipsHueBridge =  GObject.registerClass({
         this._GET(`${this._url}/resource`, RequestType.ALL_DATA);
     }
 
-    setLight(id, data, change = true, synchronous = false) {
-        this._PUT(`${this._url}/resource/light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data, synchronous)
+    setLight(id, data, change = true) {
+        this._PUT(`${this._url}/resource/light/${id}`, change ? RequestType.CHANGE_OCCURRED : RequestType.NO_RESPONSE_NEED, data)
+    }
+
+    /**
+     * Sets a light, see "_requestDetached()".
+     *
+     * @method setLightDetached
+     * @param {String} id
+     * @param {Object} data
+     * @return {Promise} resolves to true if the bridge answered OK
+     */
+    setLightDetached(id, data) {
+        return this._requestDetached("PUT", `${this._url}/resource/light/${id}`, data);
     }
 
     setGroup(id, data, change = true) {
