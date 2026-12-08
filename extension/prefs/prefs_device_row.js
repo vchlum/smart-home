@@ -36,7 +36,6 @@
 import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
-import * as Utils from '../utils.js';
 
 /**
  * Row for device - like a plugin row in the main prefs window.

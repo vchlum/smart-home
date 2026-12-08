@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    PRESETS, OFFICIAL, AREAS_VIDEO, presetFromSlider, srgbToLab, labToSrgb, deltaE,
+    PRESETS, OFFICIAL, AREAS_VIDEO, presetFromSlider, srgbToLab, labToSrgb,
     screenRectForPosition, trimeanRGB, BlackBarDetector, BLACK_BAR_MODES, BLACK_BAR_DEFAULT, channelColors, LabSmoother,
 } from '../extension/screen-sync/huesync-model.js';
 

@@ -36,7 +36,6 @@
  */
 
 import Soup from 'gi://Soup';
-import GLib from 'gi://GLib';
 import * as Utils from './utils.js';
 
 const API_PREFIX = ['api', 'v1'];

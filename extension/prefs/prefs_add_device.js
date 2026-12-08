@@ -35,7 +35,7 @@
 
 import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
-import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 /**
  * Dialog window with prompt for IP address of a new device.

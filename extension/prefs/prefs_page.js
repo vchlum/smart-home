@@ -35,7 +35,6 @@
 
 import Adw from 'gi://Adw';
 import GObject from 'gi://GObject';
-import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import * as Utils from './../utils.js';
 import * as Semaphore from './../semaphore.js';
 

@@ -47,7 +47,7 @@ import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
 import * as Utils from './utils.js';
 import * as ColorPicker from './colorpicker.js';
 import * as Queue from './queue.js';
-import {Extension, gettext} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {gettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const ShellVersion = parseFloat(Config.PACKAGE_VERSION)
 const __ = gettext;

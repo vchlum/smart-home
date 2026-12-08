@@ -36,7 +36,7 @@
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import Adw from 'gi://Adw';
-import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import * as SmartHomeAddNotification from './prefs_add_notification.js';
 import * as SmartHomeDeviceLight from './prefs_device_light.js';
 import * as Utils from '../utils.js';
