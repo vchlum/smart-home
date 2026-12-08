@@ -1,4 +1,4 @@
-## Unreleased
+## Version 34
  * Google Cast support: play/pause, previous/next track, volume, media progress (seek) and what is playing for Chromecast, Google TV, Nest speakers and speaker groups (local network, no dependency)
  * Philips Hue desktop sync: "Sync only while media plays" - the screen sync waits for sound or an MPRIS player, stops after the media ended, and puts the lights back to how they were (also when switched off by hand, on shutdown, or after a lost connection)
  * Philips Hue desktop sync: robust black bar detection (noise, logos, subtitles), the previous detector stays selectable
@@ -7,6 +7,7 @@
  * fix DTLS handshake retry failing with "stream has a pending operation"
  * get rid of Shexli warnings: EGO-A-001 and EGO-P-007
  * fix shelly newer fw (2.x) may use a non-numeric nonce
+ * bug fixes and miscellaneous improvements
 ## Version 33
  * Philips Hue smooth sync screen (thx dhiegosilva)
  * Nanoleaf smooth sync screen (thx dhiegosilva)
