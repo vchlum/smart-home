@@ -722,7 +722,6 @@
                       <child>
                         <object class="AdwActionRow" id="discoverDevices">
                           <property name="title" translatable="yes">Discover devices</property>
-                          <property name="subtitle" translatable="yes">It requires 'avahi-browse' installed.</property>
                           <property name="activatable">True</property>
                           <property name="action-name">discover.run</property>
                         </object>

@@ -38,7 +38,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 const TlsDatabaseBridge = GObject.registerClass({
     Implements: [Gio.TlsFileDatabase],
@@ -54,150 +54,87 @@ const TlsDatabaseBridge = GObject.registerClass({
 
 export const DiscoveryPhilipsHueBridges = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryPhilipsHueBridges',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryPhilipsHueBridges extends GObject.Object {
-
+}, class DiscoveryPhilipsHueBridges extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        this.discoveredBridges = [];
+        super._init('_hue._tcp.local', props);
+        this.discoveredDevices = [];
     }
 
     /**
-     * Run discover bridges procedures.
+     * Finds bridges via the cloud and via mDNS and asks each of them for
+     * its config. Fills discoveredDevices: [{...config, internalipaddress}, ...].
      *
-     * @method discover
-     */
-    discover() {
-        this.discoverBridgesCloud();
-        this.discoverBridgesAvahi();
-    }
-
-    /**
-     * Add bridge as discovered.
-     * 
-     * @method _insertDiscoveredBridge
+     * @method _discover
+     * @param {Gio.Cancellable} cancellable
      * @private
-     * @param {Object} bridge to be inserted
      */
-    _insertDiscoveredBridge(bridge) {
-        if (bridge['mac'] === undefined)
-            return;
-
-        for (let i in this.discoveredBridges) {
-            if (this.discoveredBridges[i]['internalipaddress'] === bridge['internalipaddress']) {
-                return;
-            }
-        }
-
-        this.discoveredBridges.push(bridge);
-    }
-
-    /**
-     * Get info about bridge on local network.
-     * 
-     * @method _getBridge
-     * @private
-     * @param {String} ip address
-     * @return {Object} json with bridge info or null
-     */
-    _getBridge(ip) {
-        let bridge = {};
+    async _discover(cancellable) {
         let session = Soup.Session.new();
         session.timeout = 3;
+        session.tls_database = new TlsDatabaseBridge();
 
-        let tlsDatabase =  new TlsDatabaseBridge();
-        session.tls_database  = tlsDatabase;
+        let [cloudIps, mdnsIps] = await Promise.all([
+            this._discoverCloud(session, cancellable),
+            this._browse().then(services => services.map(s => s.ip)),
+        ]);
 
-        let msg = Soup.Message.new('GET', `https://${ip}/api/config`);
+        let found = [
+            ...[...new Set(cloudIps)].map(ip => [ip, 'cloud']),
+            ...[...new Set(mdnsIps)].filter(ip => ! cloudIps.includes(ip)).map(ip => [ip, 'mDNS']),
+        ];
 
-        try {
-            let bytes = session.send_and_read(msg, null);
-
-            if (msg.status_code !== Soup.Status.OK) {
-                return null;
+        let bridges = await Promise.all(found.map(async ([ip, source]) => {
+            let bridge = await this._getBridge(session, ip, cancellable);
+            if (bridge) {
+                bridge['internalipaddress'] = ip;
+                Utils.logDebug(`Bridge ${bridge['name']} discovered on ip ${ip} via ${source}.`);
             }
+            return bridge;
+        }));
 
-            let decoder = new TextDecoder();
-            let data = decoder.decode(bytes.get_data());
-
-            bridge = JSON.parse(data);
-        } catch(e) {
-            Utils.logError(`Failed to discover info about bridge ${ip}: ${e}`);
-            return null;
-        }
-
-        return bridge;
+        this.discoveredDevices = bridges.filter(bridge => bridge && bridge['mac'] !== undefined);
     }
 
     /**
-     * Check all bridges on the local network using cloud discovery.
-     * 
-     * @method discoverBridgesCloud
-     * @return {Object} dictionary with bridges in local network
+     * IP addresses of the bridges known to the cloud discovery.
+     *
+     * @method _discoverCloud
+     * @param {Soup.Session} session
+     * @param {Gio.Cancellable} cancellable
+     * @return {Promise} resolves to ['192.168.1.2', ...]
+     * @private
      */
-    discoverBridgesCloud() {
-        let session = Soup.Session.new();
-        session.timeout = 3;
-
-        let msg = Soup.Message.new('GET', 'https://discovery.meethue.com/');
-
+    async _discoverCloud(session, cancellable) {
         try {
-            let bytes = session.send_and_read(msg, null);
-
-            if (msg.status_code !== Soup.Status.OK) {
-                return [];
+            let discovered = await this._getJson(session, 'https://discovery.meethue.com/', cancellable);
+            return (discovered ?? []).map(b => b['internalipaddress']).filter(ip => ip);
+        } catch (e) {
+            if (! cancellable.is_cancelled()) {
+                Utils.logError(`Failed to discover bridges via cloud: ${e}`);
             }
-
-            let decoder = new TextDecoder();
-            let data = decoder.decode(bytes.get_data());
-
-            let discovered = JSON.parse(data);
-
-            for (let i in discovered) {
-                let bridge = this._getBridge(discovered[i]['internalipaddress']);
-                if (bridge !== null) {
-                    bridge['internalipaddress'] = discovered[i]['internalipaddress'];
-                    Utils.logDebug(`Bridge ${bridge['name']} dicovered on ip ${bridge['internalipaddress']} via cloud.`);
-                    this._insertDiscoveredBridge(bridge);
-                }
-            }
-
-        } catch(e) {
-            Utils.logError(`Failed to discover bridges via cloud: ${e}`);
             return [];
         }
     }
 
     /**
-     * Check all bridges in the local network using avahi discovery.
-     * 
-     * @method discoverBridgesAvahi
+     * Config of the bridge on the local network.
+     *
+     * @method _getBridge
+     * @param {Soup.Session} session
+     * @param {String} ip
+     * @param {Gio.Cancellable} cancellable
+     * @return {Promise} resolves to the config or null
+     * @private
      */
-    discoverBridgesAvahi() {
-        this._avahi = new Avahi.Avahi({ service: '_hue._tcp'});
-        this._avahi.connect(
-            'finished',
-            () => {
-                for (let ip in this._avahi.discovered) {
-                    let bridge = this._getBridge(ip);
-                    if (bridge !== null) {
-                        bridge['internalipaddress'] = ip;
-                        Utils.logDebug(`Bridge ${bridge['name']} dicovered on ip ${bridge['internalipaddress']} via avahi.`);
-                        this._insertDiscoveredBridge(bridge);
-                    }
-                }
-                this.emit('discoverFinished');
+    async _getBridge(session, ip, cancellable) {
+        try {
+            return await this._getJson(session, `https://${ip}/api/config`, cancellable);
+        } catch (e) {
+            if (! cancellable.is_cancelled()) {
+                Utils.logError(`Failed to discover info about bridge ${ip}: ${e}`);
             }
-        );
-        this._avahi.connect(
-            'error',
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+            return null;
+        }
     }
 })
 

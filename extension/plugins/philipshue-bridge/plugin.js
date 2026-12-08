@@ -297,7 +297,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Discovers Philips Hue bridges (avahi and cloud) and reports the
+     * Discovers Philips Hue bridges (mDNS and cloud) and reports the
      * current IP address of this bridge, matched by its bridge ID (the
      * settings key / this.id).
      *
@@ -306,11 +306,10 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _discoverDeviceIp(callback) {
-        let discovery = new Api.DiscoveryPhilipsHueBridges();
-        discovery.connect('discoverFinished', () => {
+        this._runDiscovery(new Api.DiscoveryPhilipsHueBridges(), (discovery) => {
             let result = {};
 
-            for (let bridge of discovery.discoveredBridges) {
+            for (let bridge of discovery.discoveredDevices) {
                 if (! bridge['bridgeid'] || ! bridge['internalipaddress']) {
                     continue;
                 }
@@ -323,7 +322,6 @@ export const Plugin =  GObject.registerClass({
 
             callback(result);
         });
-        discovery.discover();
     }
 
     /**

@@ -576,7 +576,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Discovers Shelly devices via avahi and reports their current IP
+     * Discovers Shelly devices via mDNS and reports their current IP
      * address. Each discovered device is probed via its unauthenticated
      * "/shelly" endpoint to read its real ID, which is then matched
      * against the configured devices (the settings keys). The connections
@@ -588,8 +588,7 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _discoverDeviceIp(callback) {
-        let discovery = new Api.DiscoveryShelly();
-        discovery.connect('discoverFinished', () => {
+        this._runDiscovery(new Api.DiscoveryShelly(), (discovery) => {
             let ips = Object.keys(discovery.discoveredDevices);
             let result = {};
             let pending = ips.length;
@@ -648,7 +647,6 @@ export const Plugin =  GObject.registerClass({
                 probe.getShelly();
             }
         });
-        discovery.discover();
     }
 
     getOnDevices(ids) {

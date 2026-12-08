@@ -178,9 +178,6 @@ msgstr "Různé"
 msgid "Discover devices"
 msgstr "Objevit zařízení"
 
-msgid "It requires 'avahi-browse' installed."
-msgstr "Vyžaduje nainstalovaný 'avahi-browse'."
-
 msgid "About Smart Home"
 msgstr "O Smart Home"
 

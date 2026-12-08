@@ -39,220 +39,33 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
 import * as CastV2 from './castv2.js';
-import * as Mdns from './mdns.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 const HEARTBEAT_INTERVAL = 5; /* seconds */
 const HEARTBEAT_TIMEOUT = 20; /* seconds without any message from the device */
 const RECONNECT_MIN = 5; /* seconds */
 const RECONNECT_MAX = 300; /* seconds */
 
-const SERVICE_TYPE = '_googlecast._tcp.local';
-const DISCOVERY_TIME = 3000; /* ms */
-const DISCOVERY_POLL = 50; /* ms */
-
-/* setsockopt() constants of Linux */
-const IPPROTO_IP = 0;
-const IP_MULTICAST_IF = 32;
-
 /**
- * Finds cast devices with its own multicast DNS queries, so neither
- * avahi daemon nor avahi-browse is needed. The query is sent from
- * a random port; responders answer such (legacy unicast) query directly
- * to that port, so port 5353 does not need to be free.
- *
- * The query is sent on every local network: the default route may lead
- * to a VPN, where the cast devices are not.
+ * Finds cast devices via mDNS.
  *
  * @class DiscoveryGoogleCast
  */
 export const DiscoveryGoogleCast = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryGoogleCast',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryGoogleCast extends GObject.Object {
+}, class DiscoveryGoogleCast extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        /* id -> {id, ip, port, name, model} */
-        this.discoveredDevices = {};
-        this._sockets = [];
-        this._timer = null;
-        this._cancellable = null;
-    }
-
-    discover() {
-        if (this._cancellable) {
-            return;
-        }
-
-        this._collector = new Mdns.ServiceCollector(SERVICE_TYPE);
-        this._asked = new Set();
-        this._cancellable = new Gio.Cancellable();
-        this._destination = Gio.InetSocketAddress.new_from_string(Mdns.MDNS_ADDRESS, Mdns.MDNS_PORT);
-
-        Gio.File.new_for_path('/proc/net/fib_trie').load_contents_async(this._cancellable, (file, res) => {
-            let addresses = [];
-            try {
-                let [, contents] = file.load_contents_finish(res);
-                addresses = Mdns.parseLocalAddresses(new TextDecoder().decode(contents));
-            } catch (e) {
-                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
-                    return;
-                }
-                Utils.logDebug(`Google Cast discovery can not list local addresses: ${e.message}`);
-            }
-
-            this._start(addresses);
-        });
+        super._init('_googlecast._tcp.local', props);
     }
 
     /**
-     * Opens a socket per local address (or one on any address if the
-     * addresses are unknown) and starts querying.
+     * Fills discoveredDevices: id -> {id, ip, port, name, model}.
      *
-     * @method _start
-     * @param {Array} addresses local IPv4 addresses
+     * @method _discover
      * @private
      */
-    _start(addresses) {
-        for (let address of addresses.length > 0 ? addresses : ['0.0.0.0']) {
-            try {
-                let socket = Gio.Socket.new(
-                    Gio.SocketFamily.IPV4,
-                    Gio.SocketType.DATAGRAM,
-                    Gio.SocketProtocol.UDP
-                );
-                socket.set_blocking(false);
-                socket.set_multicast_ttl(255);
-                socket.bind(Gio.InetSocketAddress.new_from_string(address, 0), true);
-
-                if (address !== '0.0.0.0') {
-                    socket.set_option(IPPROTO_IP, IP_MULTICAST_IF, Mdns.addressToInt(address));
-                }
-
-                this._sockets.push(socket);
-            } catch (e) {
-                Utils.logDebug(`Google Cast discovery skips ${address}: ${e.message}`);
-            }
-        }
-
-        if (this._sockets.length === 0) {
-            Utils.logError('Google Cast discovery failed: no socket could be opened.');
-            this._finish();
-            return;
-        }
-
-        this._query([[SERVICE_TYPE, Mdns.TYPE_PTR]]);
-
-        let elapsed = 0;
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DISCOVERY_POLL, () => {
-            elapsed += DISCOVERY_POLL;
-            this._receive();
-
-            /* repeat the query, a single UDP datagram may get lost */
-            if (elapsed === 1000 || elapsed === 2000) {
-                this._query([[SERVICE_TYPE, Mdns.TYPE_PTR]]);
-            }
-
-            if (elapsed >= DISCOVERY_TIME) {
-                this._timer = null;
-                this._finish();
-                return GLib.SOURCE_REMOVE;
-            }
-
-            return GLib.SOURCE_CONTINUE;
-        });
-    }
-
-    _query(questions) {
-        let query = Mdns.buildQuery(questions);
-
-        /* an interface that is down simply fails, the others still work */
-        for (let socket of this._sockets) {
-            try {
-                socket.send_to(this._destination, query, null);
-            } catch (e) {
-                Utils.logDebug(`Google Cast discovery query failed: ${e.message}`);
-            }
-        }
-    }
-
-    _receive() {
-        for (let socket of this._sockets) {
-            this._receiveFrom(socket);
-        }
-    }
-
-    _receiveFrom(socket) {
-        while (socket.condition_check(GLib.IOCondition.IN) & GLib.IOCondition.IN) {
-            let bytes;
-            try {
-                [bytes] = socket.receive_bytes_from(9000, 0, null);
-            } catch (e) {
-                if (! e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.WOULD_BLOCK)) {
-                    Utils.logDebug(`Google Cast discovery receive failed: ${e.message}`);
-                }
-                return;
-            }
-
-            try {
-                this._collector.addRecords(Mdns.parseMessage(bytes.toArray()));
-            } catch (e) {
-                Utils.logDebug(`Google Cast discovery ignored a malformed response: ${e.message}`);
-                continue;
-            }
-
-            /* devices that did not send everything at once */
-            let missing = this._collector.missingQuestions().filter(
-                ([name, type]) => ! this._asked.has(`${name}/${type}`)
-            );
-            if (missing.length > 0) {
-                missing.forEach(([name, type]) => this._asked.add(`${name}/${type}`));
-                this._query(missing);
-            }
-        }
-    }
-
-    _closeSockets() {
-        for (let socket of this._sockets) {
-            try {
-                socket.close();
-            } catch {
-                /* closing anyway */
-            }
-        }
-        this._sockets = [];
-    }
-
-    _finish() {
-        this._closeSockets();
-        this._cancellable = null;
-
-        if (this._collector) {
-            this.discoveredDevices = CastV2.collectServices(this._collector.services());
-        }
-
-        Utils.logDebug(`Google Cast discovered: ${JSON.stringify(this.discoveredDevices)}`);
-        this.emit('discoverFinished');
-    }
-
-    /**
-     * Stops a running discovery without emitting the result.
-     *
-     * @method cancel
-     */
-    cancel() {
-        if (this._cancellable) {
-            this._cancellable.cancel();
-            this._cancellable = null;
-        }
-
-        if (this._timer) {
-            GLib.Source.remove(this._timer);
-            this._timer = null;
-        }
-
-        this._closeSockets();
+    async _discover() {
+        this.discoveredDevices = CastV2.collectServices(await this._browse());
     }
 })
 

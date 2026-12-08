@@ -38,7 +38,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 export const RequestType = {
     NO_RESPONSE_NEED: 0,
@@ -74,32 +74,9 @@ const Message = class Message extends Soup.Message {
 
 export const DiscoveryIkeaDirigera = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryIkeaDirigera',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryIkeaDirigera extends GObject.Object {
-
+}, class DiscoveryIkeaDirigera extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        this.discoveredBridges = [];
-    }
-
-    discover() {
-        this._avahi = new Avahi.Avahi({ service: "_ihsp._tcp"});
-        this._avahi.connect(
-            'finished',
-            () => {
-                this.discoveredBridges = this._avahi.discovered;
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.connect(
-            "error",
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+        super._init('_ihsp._tcp.local', props);
     }
 })
 

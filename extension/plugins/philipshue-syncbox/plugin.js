@@ -118,7 +118,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     /**
-     * Discovers Philips Hue HDMI sync boxes via avahi and reports the
+     * Discovers Philips Hue HDMI sync boxes via mDNS and reports the
      * current IP address of this sync box, matched by its unique ID (the
      * settings key / this.id).
      *
@@ -127,13 +127,12 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _discoverDeviceIp(callback) {
-        let discovery = new Api.DiscoveryPhilipsSyncBox(
+        this._runDiscovery(new Api.DiscoveryPhilipsSyncBox(
             Gio.File.new_for_path(this.mainDir)
-        );
-        discovery.connect('discoverFinished', () => {
+        ), (discovery) => {
             let result = {};
 
-            for (let syncbox of discovery.discoveredSyncBox) {
+            for (let syncbox of discovery.discoveredDevices) {
                 if (! syncbox['uniqueId'] || ! syncbox['ipAddress']) {
                     continue;
                 }
@@ -146,7 +145,6 @@ export const Plugin =  GObject.registerClass({
 
             callback(result);
         });
-        discovery.discover();
     }
 
     /**

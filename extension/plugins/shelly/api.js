@@ -37,35 +37,13 @@ import Soup from 'gi://Soup';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 export const DiscoveryShelly = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryShelly',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryShelly extends GObject.Object {
+}, class DiscoveryShelly extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        this.discoveredDevices = [];
-    }
-
-    discover() {
-        this._avahi = new Avahi.Avahi({ service: '_shelly._tcp'});
-        this._avahi.connect(
-            'finished',
-            () => {
-                this.discoveredDevices = this._avahi.discovered;
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.connect(
-            'error',
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+        super._init('_shelly._tcp.local', props);
     }
 })
 

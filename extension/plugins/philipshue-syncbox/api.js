@@ -38,7 +38,7 @@ import Gio from 'gi://Gio';
 import Soup from 'gi://Soup';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 const RequestType = {
     NO_RESPONSE_NEED: 0,
@@ -79,127 +79,73 @@ const TlsDatabaseSyncBox = GObject.registerClass({
  */
 export const DiscoveryPhilipsSyncBox = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryPhilipsSyncBox',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryPhilipsSyncBox extends GObject.Object {
-
+}, class DiscoveryPhilipsSyncBox extends MdnsDiscovery.DeviceDiscovery {
     _init(mainDir, props={}) {
-        super._init(props);
-        this.discoveredSyncBox = [];
+        super._init('_huesync._tcp.local', props);
+        this.discoveredDevices = [];
         this._mainDir = mainDir;
     }
 
     /**
-     * Run discover bridges procedures.
+     * Finds sync boxes via mDNS and asks each of them for its device
+     * info. Fills discoveredDevices: [{...device info}, ...].
      *
-     * @method discover
-     */
-    discover() {
-        this.discoverSyncBoxAvahi();
-    }
-
-    /**
-     * Add syncbox as discovered.
-     * 
-     * @method _insertDiscoveredSyncBox
+     * @method _discover
+     * @param {Gio.Cancellable} cancellable
      * @private
-     * @param {Object} syncbox to be inserted
      */
-    _insertDiscoveredSyncBox(syncBox) {
-        if (syncBox['uniqueId'] === undefined)
-            return;
-
-        for (let i in this.discoveredSyncBox) {
-            if (this.discoveredSyncBox[i]['ipAddress'] === syncBox['ipAddress']) {
-                return;
-            }
-        }
-
-        this.discoveredSyncBox.push(syncBox);
-    }
-
-    /**
-     * Get info about syncbox on local network.
-     * 
-     * @method _getSyncBox
-     * @private
-     * @param {String} ip address
-     * @return {Object} json with syncbox info or null
-     */
-    _getSyncBox(ip) {
-        let syncBox = {};
-        let session = Soup.Session.new();
-        session.timeout = 3;
-
+    async _discover(cancellable) {
         /**
          * Philips Hue HDMI Sync Box API supports only HTTPS requests [1].
          * That is the reason I added the TLS certificate [2] to this extension
          * as Philips company recommends.
          * After initialization and pairing with the Philips Hue HDMI Sync Box,
          * the certificate is used as suggested by Philips company [1].
-         * 
+         *
          * Note: You need a Philips Hue developer account to access the referenced links.
-         * 
+         *
          * [1] https://developers.meethue.com/develop/hue-entertainment/hue-hdmi-sync-box-api/
          * [2] https://developers.meethue.com/wp-content/uploads/2020/01/hsb_cacert.pem_.txt
          */
-        const HsbCert = this._mainDir.get_path() + "/crypto/hsb_cacert.pem"
-
-        let tlsDatabase =  new TlsDatabaseSyncBox(
-            { anchors: HsbCert }
+        let session = Soup.Session.new();
+        session.timeout = 3;
+        session.tls_database = new TlsDatabaseSyncBox(
+            { anchors: this._mainDir.get_path() + '/crypto/hsb_cacert.pem' }
         );
-        session.tls_database  = tlsDatabase;
         session.ssl_strict = true;
 
-        let msg = Soup.Message.new('GET', `https://${ip}/api/v1/device`);
+        let ips = [...new Set((await this._browse()).map(s => s.ip))];
 
-        try {
-            let bytes = session.send_and_read(msg, null);
-
-            if (msg.status_code !== Soup.Status.OK) {
-                return null;
+        let syncBoxes = await Promise.all(ips.map(async (ip) => {
+            let syncBox = await this._getSyncBox(session, ip, cancellable);
+            if (syncBox) {
+                Utils.logDebug(`Syncbox ${syncBox['name']} discovered on ip ${ip} via mDNS.`);
             }
+            return syncBox;
+        }));
 
-            let decoder = new TextDecoder();
-            let data = decoder.decode(bytes.get_data());
-
-            syncBox = JSON.parse(data);
-        } catch(e) {
-            Utils.logError(`Failed to discover info about syncbox ${ip}: ${e}`);
-            return null;
-        }
-
-        return syncBox;
+        this.discoveredDevices = syncBoxes.filter(syncBox => syncBox && syncBox['uniqueId'] !== undefined);
     }
 
     /**
-     * Check all syncboxes on the local network using avahi discovery.
-     * 
-     * @method discoverBridgesAvahi
+     * Device info of the sync box on the local network.
+     *
+     * @method _getSyncBox
+     * @param {Soup.Session} session
+     * @param {String} ip
+     * @param {Gio.Cancellable} cancellable
+     * @return {Promise} resolves to the device info or null
+     * @private
      */
-    discoverSyncBoxAvahi() {
-        this._avahi = new Avahi.Avahi({ service: "_huesync._tcp"});
-        this._avahi.connect(
-            'finished',
-            () => {
-                for (let ip in this._avahi.discovered) {
-                    let syncBox = this._getSyncBox(ip);
-                    if (syncBox !== null) {
-                        Utils.logDebug(`Syncbox ${syncBox['name']} dicovered on ip ${syncBox['ipAddress']} via avahi.`);
-                        this._insertDiscoveredSyncBox(syncBox);
-                    }
-                }
-                this.emit('discoverFinished');
+    async _getSyncBox(session, ip, cancellable) {
+        try {
+            return await this._getJson(session, `https://${ip}/api/v1/device`, cancellable);
+        } catch (e) {
+            if (! cancellable.is_cancelled()) {
+                Utils.logError(`Failed to discover info about syncbox ${ip}: ${e}`);
             }
-        );
-        this._avahi.connect(
-            "error",
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+            return null;
+        }
     }
 })
 

@@ -38,35 +38,13 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import * as Utils from '../../utils.js';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 
 export const DiscoveryNanoleafs = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryNanoleafs',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryNanoleafs extends GObject.Object {
+}, class DiscoveryNanoleafs extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        this.discoveredDevices = [];
-    }
-
-    discover() {
-        this._avahi = new Avahi.Avahi({ service: '_nanoleafapi._tcp'});
-        this._avahi.connect(
-            'finished',
-            () => {
-                this.discoveredDevices = this._avahi.discovered;
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.connect(
-            'error',
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+        super._init('_nanoleafapi._tcp.local', props);
     }
 })
 

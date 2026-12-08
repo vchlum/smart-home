@@ -14,6 +14,27 @@ export class SmartHomePanelMenu {
     dataReady() { this.dataReadyCount++; }
     connectionClosed() {}
     rediscoverDeviceIp() {}
+    /* same as the real _runDiscovery()/_cancelDiscovery() */
+    _runDiscovery(discovery, callback) {
+        this._cancelDiscovery();
+        this._discovery = discovery;
+        this._discoverySignal = discovery.connect('discoverFinished', () => {
+            discovery.disconnect(this._discoverySignal);
+            this._discovery = null;
+            this._discoverySignal = null;
+            callback(discovery);
+        });
+        discovery.discover();
+    }
+    _cancelDiscovery() {
+        if (! this._discovery) {
+            return;
+        }
+        this._discovery.disconnect(this._discoverySignal);
+        this._discovery.cancel();
+        this._discovery = null;
+        this._discoverySignal = null;
+    }
     cancelPendingRebuild() {}
-    destroy() {}
+    destroy() { this._cancelDiscovery(); }
 }

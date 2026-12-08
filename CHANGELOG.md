@@ -3,6 +3,7 @@
  * Philips Hue desktop sync: "Sync only while media plays" - the screen sync waits for sound or an MPRIS player, stops after the media ended, and puts the lights back to how they were (also when switched off by hand, on shutdown, or after a lost connection)
  * Philips Hue desktop sync: robust black bar detection (noise, logos, subtitles), the previous detector stays selectable
  * Philips Hue desktop sync: a failed DTLS handshake is retried and reported instead of leaving a stream that shows nothing
+ * discover devices on the local network with built-in mDNS queries, avahi-browse is no longer needed
  * fix DTLS handshake retry failing with "stream has a pending operation"
  * get rid of Shexli warnings: EGO-A-001 and EGO-P-007
  * fix shelly newer fw (2.x) may use a non-numeric nonce

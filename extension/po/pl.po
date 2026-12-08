@@ -173,9 +173,6 @@ msgstr "Pozostałe"
 msgid "Discover devices"
 msgstr "Wykryj urządzenia"
 
-msgid "It requires 'avahi-browse' installed."
-msgstr "Wymaga aby `avahi-browse` było zainstalowane."
-
 msgid "About Smart Home"
 msgstr "O Smart Home"
 

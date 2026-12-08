@@ -78,8 +78,6 @@ export const Plugin =  GObject.registerClass({
         this.id = id;
         this._devices = {};
         this._devicesSignals = {};
-        this._discovery = null;
-        this._discoverySignal = null;
         this._prepared = false;
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
     }
@@ -328,14 +326,7 @@ export const Plugin =  GObject.registerClass({
      * @private
      */
     _discoverDeviceIp(callback) {
-        this._cancelDiscovery();
-
-        let discovery = new Api.DiscoveryGoogleCast();
-        this._discovery = discovery;
-        this._discoverySignal = discovery.connect('discoverFinished', () => {
-            this._discovery = null;
-            this._discoverySignal = null;
-
+        this._runDiscovery(new Api.DiscoveryGoogleCast(), (discovery) => {
             let pluginSettings = this._settings.get_value(this.pluginName).deep_unpack();
             let changed = false;
 
@@ -364,25 +355,6 @@ export const Plugin =  GObject.registerClass({
 
             callback({});
         });
-        discovery.discover();
-    }
-
-    /**
-     * Stops a running discovery: its timer and socket must not outlive
-     * the plugin.
-     *
-     * @method _cancelDiscovery
-     * @private
-     */
-    _cancelDiscovery() {
-        if (! this._discovery) {
-            return;
-        }
-
-        this._discovery.disconnect(this._discoverySignal);
-        this._discovery.cancel();
-        this._discovery = null;
-        this._discoverySignal = null;
     }
 
     clearInstance() {

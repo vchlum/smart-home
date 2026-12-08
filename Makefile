@@ -24,7 +24,8 @@ FILES_PACKAGE = \
 		screen-geometry.js \
 		screen-sync \
 		colorpicker.js \
-		avahi.js \
+		mdns.js \
+		mdns-discovery.js \
 		prefs.js \
 		utils.js \
 		queue.js \

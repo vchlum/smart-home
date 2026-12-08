@@ -51,7 +51,6 @@ import * as GoogleCastApi from '../plugins/google-cast/api.js';
 import * as GoogleCastV2 from '../plugins/google-cast/castv2.js';
 import * as HueModel from '../screen-sync/huesync-model.js';
 import * as NanoleafModel from '../screen-sync/nanoleaf-model.js';
-import { isAvahiBrowseInstalled } from '../avahi.js';
 
 export const PreferencesMain = GObject.registerClass({
     GTypeName: 'SmartHomeMain',
@@ -133,27 +132,7 @@ export const PreferencesMain = GObject.registerClass({
         });
 
         klass.install_action('discover.run', null, (widget, actionName, parameter) => {
-            /* Google Cast does its own mDNS queries, it needs no avahi */
-            widget.discoverGoogleCast();
-
-            if (isAvahiBrowseInstalled()) {
-                widget.discoverAll();
-
-                if (
-                    widget._homeAssistantDiscoverIcon.visible ||
-                    widget._philipsHueBridgeDiscoverIcon.visible ||
-                    widget._philipsHueSyncboxDiscoverIcon.visible ||
-                    widget._nanoleafDiscoverIcon.visible ||
-                    widget._ikeaDirigeraDiscoverIcon.visible ||
-                    widget._shellyDiscoverIcon.visible ||
-                    widget._googleCastDiscoverIcon.visible
-
-                ) {
-                    widget._discoverDevices.subtitle = _("Sections above with discovered devices have been marked with a star.");
-                } else {
-                    widget._discoverDevices.subtitle = _("No new device discovered.");
-                }
-            }
+            widget.discoverAll();
         });
 
         klass.install_action('about.run', null, (widget, actionName, parameter) => {
@@ -173,18 +152,14 @@ export const PreferencesMain = GObject.registerClass({
         this._pages = {};
         this._intensityNanoleafTimer = undefined;
 
-        if (isAvahiBrowseInstalled()) {
-            this._discoverDevices.subtitle = "";
-        }
-
-        /* cancel functions of running Google Cast discoveries and connection checks */
-        this._googleCastJobs = new Set();
+        /* cancel functions of running discoveries and Google Cast connection checks */
+        this._jobs = new Set();
 
         this.connect('destroy', () => {
-            for (let cancel of [...this._googleCastJobs]) {
+            for (let cancel of [...this._jobs]) {
                 cancel();
             }
-            this._googleCastJobs.clear();
+            this._jobs.clear();
 
             if (this._intensityNanoleafTimer !== undefined) {
                 GLib.Source.remove(this._intensityNanoleafTimer);
@@ -1588,7 +1563,7 @@ export const PreferencesMain = GObject.registerClass({
         object.close();
 
         /* the cast UUID keeps the device identified if its IP address changes */
-        this._runGoogleCastDiscovery((discovery) => {
+        this._runDiscovery(new GoogleCastApi.DiscoveryGoogleCast(), (discovery) => {
             let info = Object.values(discovery.discoveredDevices).find(
                 d => d['ip'] === ip && d['port'] === port
             );
@@ -1615,7 +1590,7 @@ export const PreferencesMain = GObject.registerClass({
         /* stops the check: the timer and the connection must not outlive the page */
         const cancel = () => {
             done = true;
-            this._googleCastJobs.delete(cancel);
+            this._jobs.delete(cancel);
 
             if (timer) {
                 GLib.Source.remove(timer);
@@ -1658,7 +1633,7 @@ export const PreferencesMain = GObject.registerClass({
 
         signals.push(device.connect('status', () => finish(true)));
         signals.push(device.connect('connection-problem', () => finish(false)));
-        this._googleCastJobs.add(cancel);
+        this._jobs.add(cancel);
 
         timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Utils.GOOGLECAST_DEFAULT_TIMEOUT * 2, () => {
             timer = null;
@@ -1670,56 +1645,88 @@ export const PreferencesMain = GObject.registerClass({
     }
 
     discoverAll() {
-        try {
-            let discoveryHomeAssistant = new HomeAssistantApi.DiscoveryHomeAssistant();
-            discoveryHomeAssistant.connect(
-                'discoverFinished',
-                this._discoveryHomeAssistantCallback.bind(this)
-            );
-            discoveryHomeAssistant.discover();
+        let discoveries = [
+            [new HomeAssistantApi.DiscoveryHomeAssistant(), this._discoverHomeAssistantCallback],
+            [new PhilipsHueBridgeApi.DiscoveryPhilipsHueBridges(), this._discoverPhilipsHueBridgesCallback],
+            [new PhilipsHueSyncboxApi.DiscoveryPhilipsSyncBox(this._mainDir), this._discoverPhilipsHueSyncBoxesCallback],
+            [new NanoleafApi.DiscoveryNanoleafs(), this._discoverNanoleafsCallback],
+            [new IkeaDirigeraApi.DiscoveryIkeaDirigera(), this._discoverIkeaDirigeraBridgesCallback],
+            [new ShellyApi.DiscoveryShelly(), this._discoverShellyCallback],
+            [new GoogleCastApi.DiscoveryGoogleCast(), this._discoverGoogleCastCallback],
+        ];
 
-            let discoveryPhilipsHueBridges = new PhilipsHueBridgeApi.DiscoveryPhilipsHueBridges();
-            discoveryPhilipsHueBridges.connect(
-                'discoverFinished',
-                this._discoveryPhilipsHueBridgesCallback.bind(this)
-            );
-            discoveryPhilipsHueBridges.discover();
+        /* the result is known only when every discovery has finished */
+        let pending = discoveries.length;
+        const done = () => {
+            pending--;
+            if (pending === 0) {
+                this._updateDiscoverSubtitle();
+            }
+        };
 
-            let discoveryPhilipsHueSyncBoxes = new PhilipsHueSyncboxApi.DiscoveryPhilipsSyncBox(this._mainDir);
-            discoveryPhilipsHueSyncBoxes.connect(
-                'discoverFinished',
-                this.discoveryPhilipsHueSyncBoxesCallback.bind(this)
-            )
-            discoveryPhilipsHueSyncBoxes.discover();
-
-            let discoverNanoleafs = new NanoleafApi.DiscoveryNanoleafs();
-            discoverNanoleafs.connect(
-                'discoverFinished',
-                this._discoverNanoleafsCallback.bind(this)
-            )
-            discoverNanoleafs.discover();
-
-            let discoverIkeaDirigeraBridges = new IkeaDirigeraApi.DiscoveryIkeaDirigera();
-            discoverIkeaDirigeraBridges.connect(
-                'discoverFinished',
-                this._discoverIkeaDirigeraBridgesCallback.bind(this)
-            )
-            discoverIkeaDirigeraBridges.discover();
-
-            let discoverShelly = new ShellyApi.DiscoveryShelly();
-            discoverShelly.connect(
-                'discoverFinished',
-                this._discoverShellyCallback.bind(this)
-            )
-            discoverShelly.discover();
-
-        } catch (e) {
-            Utils.logError(`${e}\n${e.stack}`);
+        for (let [discovery, callback] of discoveries) {
+            try {
+                this._runDiscovery(discovery, (object) => {
+                    /* a callback marks its section before its first await */
+                    callback.call(this, object).catch((e) => {
+                        Utils.logError(`${e}\n${e.stack}`);
+                    });
+                    done();
+                });
+            } catch (e) {
+                Utils.logError(`${e}\n${e.stack}`);
+                done();
+            }
         }
     }
 
-    async _discoveryHomeAssistantCallback(object) {
-        for (let ha in object.discovered) {
+    _updateDiscoverSubtitle() {
+        if (
+            this._homeAssistantDiscoverIcon.visible ||
+            this._philipsHueBridgeDiscoverIcon.visible ||
+            this._philipsHueSyncboxDiscoverIcon.visible ||
+            this._nanoleafDiscoverIcon.visible ||
+            this._ikeaDirigeraDiscoverIcon.visible ||
+            this._shellyDiscoverIcon.visible ||
+            this._googleCastDiscoverIcon.visible
+        ) {
+            this._discoverDevices.subtitle = _("Sections above with discovered devices have been marked with a star.");
+        } else {
+            this._discoverDevices.subtitle = _("No new device discovered.");
+        }
+    }
+
+    /**
+     * Runs a discovery that is cancelled with the page, so neither its
+     * sockets nor its callback outlive the page.
+     *
+     * @method _runDiscovery
+     * @param {Object} discovery object with discover(), cancel() and the
+     *        discoverFinished signal
+     * @param {Function} callback called with the finished discovery
+     * @private
+     */
+    _runDiscovery(discovery, callback) {
+        let signal;
+
+        const cancel = () => {
+            discovery.disconnect(signal);
+            discovery.cancel();
+            this._jobs.delete(cancel);
+        };
+
+        signal = discovery.connect('discoverFinished', () => {
+            discovery.disconnect(signal);
+            this._jobs.delete(cancel);
+            callback(discovery);
+        });
+
+        this._jobs.add(cancel);
+        discovery.discover();
+    }
+
+    async _discoverHomeAssistantCallback(object) {
+        for (let ha in object.discoveredDevices) {
             let pluginName = Utils.SETTINGS_HOMEASSISTANT;
 
             let id = ha;
@@ -1741,15 +1748,15 @@ export const PreferencesMain = GObject.registerClass({
                 pluginName,
                 {
                     'ip': ip,
-                    'port': Number(object.discovered[ha]['port']),
-                    'name': object.discovered[ha]['hostname']
+                    'port': Number(object.discoveredDevices[ha]['port']),
+                    'name': object.discoveredDevices[ha]['hostname']
                 }
             );
         }
     }
 
-    async _discoveryPhilipsHueBridgesCallback(object) {
-        for (let bridge of object.discoveredBridges) {
+    async _discoverPhilipsHueBridgesCallback(object) {
+        for (let bridge of object.discoveredDevices) {
             let pluginName = Utils.SETTINGS_PHILIPSHUEBRIDGE;
 
             let id = bridge['bridgeid'];
@@ -1774,8 +1781,8 @@ export const PreferencesMain = GObject.registerClass({
         }
     }
 
-    async discoveryPhilipsHueSyncBoxesCallback(object) {
-        for (let syncbox of object.discoveredSyncBox) {
+    async _discoverPhilipsHueSyncBoxesCallback(object) {
+        for (let syncbox of object.discoveredDevices) {
             let pluginName = Utils.SETTINGS_PHILIPSHUESYNCBOX;
             let id = syncbox['uniqueId'];
             let ip = syncbox['ipAddress'];
@@ -1825,7 +1832,7 @@ export const PreferencesMain = GObject.registerClass({
     }
 
     async _discoverIkeaDirigeraBridgesCallback(object) {
-        let discovered = object.discoveredBridges;
+        let discovered = object.discoveredDevices;
         for (let ip in discovered) {
             let pluginName = Utils.SETTINGS_IKEADIRIGERA;
             let id = discovered[ip]['hostname'];
@@ -1874,37 +1881,6 @@ export const PreferencesMain = GObject.registerClass({
         }
     }
 
-    /**
-     * Runs a Google Cast discovery that is cancelled with the page.
-     *
-     * @method _runGoogleCastDiscovery
-     * @param {Function} callback called with the finished discovery
-     * @private
-     */
-    _runGoogleCastDiscovery(callback) {
-        let discovery = new GoogleCastApi.DiscoveryGoogleCast();
-        let signal;
-
-        const cancel = () => {
-            discovery.disconnect(signal);
-            discovery.cancel();
-            this._googleCastJobs.delete(cancel);
-        };
-
-        signal = discovery.connect('discoverFinished', () => {
-            discovery.disconnect(signal);
-            this._googleCastJobs.delete(cancel);
-            callback(discovery);
-        });
-
-        this._googleCastJobs.add(cancel);
-        discovery.discover();
-    }
-
-    discoverGoogleCast() {
-        this._runGoogleCastDiscovery(this._discoverGoogleCastCallback.bind(this));
-    }
-
     async _discoverGoogleCastCallback(object) {
         let pluginName = Utils.SETTINGS_GOOGLECAST;
         let discovered = object.discoveredDevices;
@@ -1930,7 +1906,6 @@ export const PreferencesMain = GObject.registerClass({
             if (found) { continue; }
 
             this._googleCastDiscoverIcon.visible = true;
-            this._discoverDevices.subtitle = _("Sections above with discovered devices have been marked with a star.");
 
             await this.createDeviceTmpUI(
                 id,

@@ -97,6 +97,3 @@ See the [API documentation](API.md) for details on available endpoints and usage
   - `glib-compile-resources`
   - `libglib2.0-dev-bin`
   - `gettext`
-  - These are recommended to run the extension
-  - `avahi-tools` (`avahi-browse` command for discovering devices on local network)
-  

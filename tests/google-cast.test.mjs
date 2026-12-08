@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const CastV2 = await import('../extension/plugins/google-cast/castv2.js');
-const Mdns = await import('../extension/plugins/google-cast/mdns.js');
+const Mdns = await import('../extension/mdns.js');
 
 const hex = (bytes) => Buffer.from(bytes).toString('hex');
 

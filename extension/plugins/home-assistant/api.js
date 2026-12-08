@@ -37,7 +37,7 @@ import Soup from 'gi://Soup';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
-import * as Avahi from '../../avahi.js';
+import * as MdnsDiscovery from '../../mdns-discovery.js';
 import * as Utils from '../../utils.js';
 
 export const RequestType = {
@@ -62,32 +62,9 @@ const Message = class Message extends Soup.Message {
 
 export const DiscoveryHomeAssistant = GObject.registerClass({
     GTypeName: 'SmartHomeDiscoveryHomeAssistant',
-    Signals: {
-        'discoverFinished': {},
-    }
-}, class DiscoveryHomeAssistant extends GObject.Object {
-
+}, class DiscoveryHomeAssistant extends MdnsDiscovery.DeviceDiscovery {
     _init(props={}) {
-        super._init(props);
-        this.discovered = [];
-    }
-
-    discover() {
-        this._avahi = new Avahi.Avahi({ service: "_home-assistant._tcp"});
-        this._avahi.connect(
-            'finished',
-            () => {
-                this.discovered = this._avahi.discovered;
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.connect(
-            "error",
-            () => {
-                this.emit('discoverFinished');
-            }
-        );
-        this._avahi.discover();
+        super._init('_home-assistant._tcp.local', props);
     }
 })
 

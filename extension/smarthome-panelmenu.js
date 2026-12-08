@@ -1053,8 +1053,8 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
     /**
      * Re-discovers the IP address of the plugin's device(s) and updates
-     * the settings if it changed. A device may be discoverable via avahi
-     * (mDNS) or a cloud service, but its DHCP-assigned IP address can
+     * the settings if it changed. A device may be discoverable via mDNS
+     * or a cloud service, but its DHCP-assigned IP address can
      * change over time. The device is matched by its ID (which is the
      * settings key), so the stored IP address can be corrected
      * automatically without user interaction.
@@ -1103,6 +1103,48 @@ export const SmartHomePanelMenu = GObject.registerClass({
             this._ipRediscoveryRunning = false;
             this._applyDiscoveredDeviceIp(discovered);
         });
+    }
+
+    /**
+     * Runs a discovery object (discover(), cancel(), discoverFinished
+     * signal) for "_discoverDeviceIp()". The discovery is cancelled when
+     * the plugin is destroyed, so neither its sockets nor its callback
+     * outlive the plugin.
+     *
+     * @method _runDiscovery
+     * @param {Object} discovery
+     * @param {Function} callback called with the finished discovery
+     * @private
+     */
+    _runDiscovery(discovery, callback) {
+        this._cancelDiscovery();
+
+        this._discovery = discovery;
+        this._discoverySignal = discovery.connect('discoverFinished', () => {
+            discovery.disconnect(this._discoverySignal);
+            this._discovery = null;
+            this._discoverySignal = null;
+            callback(discovery);
+        });
+        discovery.discover();
+    }
+
+    /**
+     * Stops a discovery started by "_runDiscovery()" without calling
+     * its callback.
+     *
+     * @method _cancelDiscovery
+     * @private
+     */
+    _cancelDiscovery() {
+        if (! this._discovery) {
+            return;
+        }
+
+        this._discovery.disconnect(this._discoverySignal);
+        this._discovery.cancel();
+        this._discovery = null;
+        this._discoverySignal = null;
     }
 
     /**
@@ -4496,6 +4538,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
      */
     destroy() {
         this._stopProgressTimer();
+        this._cancelDiscovery();
         this.clearNotify();
         this.disconnectDbusSession();
         this.disconnectSignals();

@@ -3,7 +3,7 @@
 /**
  * extension smart-home
  * Minimal multicast DNS (RFC 6762) / DNS-SD (RFC 6763) message handling
- * for discovering services without avahi. No gi:// imports here so the
+ * for discovering services. No gi:// imports here so the
  * module can be tested under node.
  *
  * @author Václav Chlumský

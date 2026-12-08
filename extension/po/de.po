@@ -175,9 +175,6 @@ msgstr "Verschiedenes"
 msgid "Discover devices"
 msgstr "Geräte entdecken"
 
-msgid "It requires 'avahi-browse' installed."
-msgstr "Es erfordert die Installation von 'avahi-browse'."
-
 msgid "About Smart Home"
 msgstr "Über Smart Home"
 
