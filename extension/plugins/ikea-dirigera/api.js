@@ -105,6 +105,8 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
         this._session.timeout = Utils.IKEADIRIGERA_DEFAULT_TIMEOUT;
         this._signalsWs = [];
         this._timers = [];
+        this._eventsPingTimer = null;
+        this._authPollTimer = null;
 
         let tlsDatabase =  new TlsDatabaseBridge();
         this._session.tls_database  = tlsDatabase;
@@ -326,9 +328,9 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             this._eventsCancellable = null;
         }
 
-        if (this._eventsPing) {
-            GLib.Source.remove(this._eventsPing);
-            this._eventsPing = undefined;
+        if (this._eventsPingTimer) {
+            GLib.Source.remove(this._eventsPingTimer);
+            this._eventsPingTimer = undefined;
         }
 
         if (this._connection) {
@@ -409,8 +411,9 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
         );
         this._signalsWs.push(signal);
 
-        this._eventsPing = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+        this._eventsPingTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
             if (! this._sessionEvents) {
+                this._eventsPingTimer = null;
                 return GLib.SOURCE_REMOVE;
             }
 
@@ -461,8 +464,17 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
         this._GET(`${this._url}/oauth/authorize?${data}`, RequestType.CODE_CHALLENGE);
     }
 
-    stopAuthorization() {
-        this._authorizeCounter = 999;
+    _pollAuthorization(data) {
+        if (this._authorizeCounter > 55) {
+            this.data = {"error": "timeout reached"};
+            this.emit('authorization-failed');
+            return false;
+        }
+
+        this._authorizeCounter++;
+        this._POST(`${this._url}/oauth/token`, RequestType.AUTHORIZE, data);
+
+        return true;
     }
 
     getAuthorized(code) {
@@ -475,14 +487,6 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             return;
         }
 
-        if (this._authorizeCounter > 55) {
-            this.data = {"error": "timeout reached"};
-            this.emit('authorization-failed');
-            return;
-        }
-
-        this._authorizeCounter++;
-
         let hostname = GLib.get_host_name();
         hostname = hostname.split(".")[0];
 
@@ -493,14 +497,25 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
             "code_verifier": this._codeVerifier
         };
 
-        this._POST(`${this._url}/oauth/token`, RequestType.AUTHORIZE, data);
+        this._pollAuthorization(data);
 
-        let timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-            this.getAuthorized(code);
-            this._timers = Utils.removeFromArray(this._timers, timerId);
+        this._authPollTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            if (this._pollAuthorization(data)) {
+                return GLib.SOURCE_CONTINUE;
+            }
+
+            this._authPollTimer = null;
             return GLib.SOURCE_REMOVE;
         });
-        this._timers.push(timerId);
+    }
+
+    stopAuthorization() {
+        this._authorizeCounter = 999;
+
+        if (this._authPollTimer) {
+            GLib.Source.remove(this._authPollTimer);
+            this._authPollTimer = null;
+        }
     }
 
     getAll() {
@@ -525,24 +540,24 @@ export const IkeaDirigeraBridge =  GObject.registerClass({
         }
     }
 
-    /**
-     * Remove timers created by GLib.timeout_add
-     * 
-     * @method clearTimers
-     */
-    clearTimers() {
-        for (let t of this._timers) {
-            if (t) {
-                GLib.Source.remove(t);
-            }
-        }
-
-        this._timers = [];
-    }
-
     clear() {
         this._cleared = true;
+
+        if (this._authPollTimer) {
+            GLib.Source.remove(this._authPollTimer);
+            this._authPollTimer = null;
+        }
+
+        if (this._eventsPingTimer) {
+            GLib.Source.remove(this._eventsPingTimer);
+            this._eventsPingTimer = undefined;
+        }
+
         this._disableEventStream();
-        this.clearTimers();
+
+        if (this._session) {
+            this._session.abort();
+            this._session = null;
+        }
     }
 });

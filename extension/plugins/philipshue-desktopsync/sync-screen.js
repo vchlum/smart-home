@@ -34,7 +34,6 @@
  */
 
 import GObject from 'gi://GObject';
-import GLib from 'gi://GLib';
 import * as Utils from '../../utils.js';
 import * as Streamer from './streamer.js';
 import * as SmoothSync from '../../screen-sync/smooth-sync.js';
@@ -55,7 +54,6 @@ export const SyncSceen =  GObject.registerClass({
     _init(ip, userName, clientKey, id, channels, displayIndex) {
         super._init(ip, userName, clientKey);
         this.name = 'sync-screen';
-        this._timers = [];
         this._engine = null;
         this._barDetector = new HueModel.BlackBarDetector();
         this._legacyCapture = new FastCapture.LegacySpotCapture();
@@ -211,24 +209,5 @@ export const SyncSceen =  GObject.registerClass({
         }
 
         super.destroy();
-    }
-
-    /**
-     * Remove timers created by GLib.timeout_add
-     * 
-     * @method clearTimers
-     */
-    clearTimers() {
-        if (this._engine) {
-            this._engine.stop();
-        }
-
-        for (let t of this._timers) {
-            if (t) {
-                GLib.Source.remove(t);
-            }
-        }
-
-        this._timers = [];
     }
 });

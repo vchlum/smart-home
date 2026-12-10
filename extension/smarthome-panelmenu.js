@@ -1492,6 +1492,16 @@ export const SmartHomePanelMenu = GObject.registerClass({
             this._reconnectTimer = null;
         }
 
+        if (this._rebuildTimer) {
+            GLib.Source.remove(this._rebuildTimer);
+            this._rebuildTimer = null;
+        }
+
+        if (this._progressTimer) {
+            GLib.Source.remove(this._progressTimer);
+            this._progressTimer = null;
+        }
+
         for (let t of this._timers) {
             if (t) {
                 GLib.Source.remove(t);

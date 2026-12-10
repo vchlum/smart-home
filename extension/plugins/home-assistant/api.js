@@ -93,7 +93,6 @@ export const HomeAssistantBridge =  GObject.registerClass({
         this._session = Soup.Session.new();
         this._session.timeout = Utils.HOMEASSISTANT_DEFAULT_TIMEOUT;
         this._signalsWs = [];
-        this._timers = [];
 
         this.authWebSocket();
     }
@@ -486,24 +485,12 @@ export const HomeAssistantBridge =  GObject.registerClass({
         }
     }
 
-    /**
-     * Remove timers created by GLib.timeout_add
-     * 
-     * @method clearTimers
-     */
-    clearTimers() {
-        for (let t of this._timers) {
-            if (t) {
-                GLib.Source.remove(t);
-            }
-        }
-
-        this._timers = [];
-    }
-
     clear() {
         this._cleared = true;
         this._disconnectWs();
-        this.clearTimers();
+        if (this._session) {
+            this._session.abort();
+            this._session = null;
+        }
     }
 });

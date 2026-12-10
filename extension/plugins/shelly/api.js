@@ -90,7 +90,6 @@ export const ShellyDevice =  GObject.registerClass({
 
         super._init(props);
 
-        this._timers = [];
         this._connected = false;
 
         this._session = Soup.Session.new();
@@ -401,22 +400,10 @@ export const ShellyDevice =  GObject.registerClass({
         }
     }
 
-    /**
-     * Remove timers created by GLib.timeout_add
-     * 
-     * @method clearTimers
-     */
-    clearTimers() {
-        for (let t of this._timers) {
-            if (t) {
-                GLib.Source.remove(t);
-            }
-        }
-
-        this._timers = [];
-    }
-
     clear() {
-        this.clearTimers();
+        if (this._session) {
+            this._session.abort();
+            this._session = null;
+        }
     }
 });

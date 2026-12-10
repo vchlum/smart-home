@@ -69,11 +69,12 @@ export class MediaWatcher {
         this._gate = new MediaGate();
         this._status = new Map();       /* unique bus name -> PlaybackStatus */
         this._subs = [];
-        this._timer = 0;
+        this._timer = null;
         this._bus = null;
         this._cancel = null;
         this._mixer = null;
-        this._audioTimer = 0;
+        this._audioTimer = null;
+        this._mixerTimer = null;
         this._mixerWaitFinish = null;   /* ends the wait in _mixerReady() */
         this._lastSignal = '';          /* last detection state that was logged */
     }
@@ -189,7 +190,11 @@ export class MediaWatcher {
         }
         return new Promise((resolve) => {
             let sig = 0;
-            let timer = 0;
+            if (this._mixerTimer) {
+                GLib.Source.remove(this._mixerTimer);
+                this._mixerTimer = null;
+            }
+
             /* also called by destroy() */
             const finish = () => {
                 if (this._mixerWaitFinish !== finish) {
@@ -197,7 +202,8 @@ export class MediaWatcher {
                 }
                 this._mixerWaitFinish = null;
                 mixer.disconnect(sig);
-                GLib.Source.remove(timer);
+                GLib.Source.remove(this._mixerTimer);
+                this._mixerTimer = null;
                 resolve();
             };
             this._mixerWaitFinish = finish;
@@ -206,7 +212,8 @@ export class MediaWatcher {
                     finish();
                 }
             });
-            timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            this._mixerTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+                this._mixerTimer = null;
                 finish();
                 return GLib.SOURCE_REMOVE;
             });
@@ -245,7 +252,7 @@ export class MediaWatcher {
     _evaluate() {
         if (this._timer) {
             GLib.Source.remove(this._timer);
-            this._timer = 0;
+            this._timer = null;
         }
         const before = this._gate.active;
         const now = this._now();
@@ -263,7 +270,7 @@ export class MediaWatcher {
         const wait = this._gate.wait(now);
         if (wait >= 0) {
             this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, wait + 50, () => {
-                this._timer = 0;
+                this._timer = null;
                 this._evaluate();
                 return GLib.SOURCE_REMOVE;
             });
@@ -279,11 +286,15 @@ export class MediaWatcher {
         this._mixerWaitFinish?.();
         if (this._timer) {
             GLib.Source.remove(this._timer);
-            this._timer = 0;
+            this._timer = null;
         }
         if (this._audioTimer) {
             GLib.Source.remove(this._audioTimer);
-            this._audioTimer = 0;
+            this._audioTimer = null;
+        }
+        if (this._mixerTimer) {
+            GLib.Source.remove(this._mixerTimer);
+            this._mixerTimer = null;
         }
         if (this._mixer) {
             this._mixer.close();

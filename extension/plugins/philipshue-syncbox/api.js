@@ -621,5 +621,9 @@ export const PhilipsHueSyncBox =  GObject.registerClass({
 
     clear() {
         this.clearTimers();
+        if (this._session) {
+            this._session.abort();
+            this._session = null;
+        }
     }
 });

@@ -389,12 +389,8 @@ export const Plugin =  GObject.registerClass({
     destroy() {
         Utils.logDebug(`Philips Hue Bridge ${this.id} clearing.`);
 
+        this.clearTimers();
         this.disconnectBridgeSignals();
-
-        if (this._onStartTimer) {
-            GLib.Source.remove(this._onStartTimer);
-            this._onStartTimer = null;
-        }
 
         this._bridge.clear();
         this._bridge = null;
@@ -932,6 +928,11 @@ export const Plugin =  GObject.registerClass({
      * @method clearTimers
      */
     clearTimers() {
+        if (this._onStartTimer) {
+            GLib.Source.remove(this._onStartTimer);
+            this._onStartTimer = null;
+        }
+
         for (let t of this._timers) {
             if (t) {
                 GLib.Source.remove(t);

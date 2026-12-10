@@ -106,6 +106,7 @@ export const Plugin =  GObject.registerClass({
     _init(id, pluginName, metadata, mainDir, settings, openPref) {
         this.id = id;
         this._bridgeSignals = [];
+        this._processGroupTimers = [];
         this._offShutdown = false;
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
         this._connectionTimeout = Utils.IKEADIRIGERA_DEFAULT_TIMEOUT;
@@ -197,12 +198,9 @@ export const Plugin =  GObject.registerClass({
     destroy() {
         Utils.logDebug(`Ikea Dirigera ${this.id} clearing.`);
 
-        this.disconnectBridgeSignals();
+        this.clearTimers();
 
-        if (this._onStartTimer) {
-            GLib.Source.remove(this._onStartTimer);
-            this._onStartTimer = null;
-        }
+        this.disconnectBridgeSignals();
 
         this._bridge.clear();
         this._bridge = null;
@@ -490,6 +488,7 @@ export const Plugin =  GObject.registerClass({
 
             while (! this.data['devices'][ids[i]]['capabilities'].includes(capability)) {
                 if (++i >= ids.length) {
+                    this._processGroupTimers = Utils.removeFromArray(this._processGroupTimers, timerId);
                     return GLib.SOURCE_REMOVE;
                 }
             }
@@ -497,6 +496,7 @@ export const Plugin =  GObject.registerClass({
             if (['brightness', 'color', 'color_temperature'].includes(capability)) {
                 if (this.data['devices'][ids[i]]['switch'] === false) {
                     if (++i >= ids.length) {
+                        this._processGroupTimers = Utils.removeFromArray(this._processGroupTimers, timerId);
                         return GLib.SOURCE_REMOVE;
                     }
                 }
@@ -511,12 +511,12 @@ export const Plugin =  GObject.registerClass({
             if (i < ids.length) {
                 return GLib.SOURCE_CONTINUE;
             } else {
-                this._timers = Utils.removeFromArray(this._timers, timerId);
+                this._processGroupTimers = Utils.removeFromArray(this._processGroupTimers, timerId);
                 return GLib.SOURCE_REMOVE;
             }
         });
 
-        this._timers.push(timerId);
+        this._processGroupTimers.push(timerId);
     }
 
     positionSingle(id, value) {
@@ -694,12 +694,17 @@ export const Plugin =  GObject.registerClass({
      * @method clearTimers
      */
     clearTimers() {
-        for (let t of this._timers) {
+        if (this._onStartTimer) {
+            GLib.Source.remove(this._onStartTimer);
+            this._onStartTimer = null;
+        }
+
+        for (let t of this._processGroupTimers) {
             if (t) {
                 GLib.Source.remove(t);
             }
         }
 
-        this._timers = [];
+        this._processGroupTimers = [];
     }
 });

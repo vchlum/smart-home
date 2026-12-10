@@ -179,13 +179,6 @@ export const CastDevice = GObject.registerClass({
         this.groupMembers = [];
     }
 
-    _removeTimer(name) {
-        if (this[name]) {
-            GLib.Source.remove(this[name]);
-            this[name] = null;
-        }
-    }
-
     /**
      * Opens the connection. Lost connection or a failed attempt are retried
      * with increasing delay until disconnectDevice() is called.
@@ -194,7 +187,11 @@ export const CastDevice = GObject.registerClass({
      */
     connectDevice() {
         this._autoReconnect = true;
-        this._removeTimer('_reconnectTimer');
+
+        if (this._reconnectTimer) {
+            GLib.Source.remove(this._reconnectTimer);
+            this._reconnectTimer = null;
+        }
 
         if (this._connecting || this._connection) {
             return;
@@ -241,7 +238,10 @@ export const CastDevice = GObject.registerClass({
                     return;
                 }
 
-                this._removeTimer('_connectTimer');
+                if (this._connectTimer) {
+                    GLib.Source.remove(this._connectTimer);
+                    this._connectTimer = null;
+                }
 
                 let connection;
                 try {
@@ -297,7 +297,21 @@ export const CastDevice = GObject.registerClass({
      */
     disconnectDevice() {
         this._autoReconnect = false;
-        this._removeTimer('_reconnectTimer');
+
+        if (this._connectTimer) {
+            GLib.Source.remove(this._connectTimer);
+            this._connectTimer = null;
+        }
+
+        if (this._heartbeatTimer) {
+            GLib.Source.remove(this._heartbeatTimer);
+            this._heartbeatTimer = null;
+        }
+
+        if (this._reconnectTimer) {
+            GLib.Source.remove(this._reconnectTimer);
+            this._reconnectTimer = null;
+        }
 
         /* closing the TLS connection is enough, the receiver drops the virtual connections */
         this._teardown();
@@ -317,8 +331,15 @@ export const CastDevice = GObject.registerClass({
     _teardown() {
         this._generation++;
 
-        this._removeTimer('_connectTimer');
-        this._removeTimer('_heartbeatTimer');
+        if (this._connectTimer) {
+            GLib.Source.remove(this._connectTimer);
+            this._connectTimer = null;
+        }
+
+        if (this._heartbeatTimer) {
+            GLib.Source.remove(this._heartbeatTimer);
+            this._heartbeatTimer = null;
+        }
 
         if (this._cancellable) {
             this._cancellable.cancel();

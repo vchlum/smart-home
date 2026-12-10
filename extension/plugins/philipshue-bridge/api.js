@@ -760,5 +760,9 @@ export const PhilipsHueBridge =  GObject.registerClass({
     clear() {
         this.stopEventStreamRequest();
         this.clearTimers();
+        if (this._session) {
+            this._session.abort();
+            this._session = null;
+        }
     }
 });

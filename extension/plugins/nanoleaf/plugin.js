@@ -308,6 +308,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     destroy() {
+        this.clearTimers();
         this.clearInstance();
         if (this._screenGeometry) {
             this._screenGeometry.disconnect(this._screenGeometrySignal);
@@ -1283,4 +1284,23 @@ export const Plugin =  GObject.registerClass({
     }
 
     onShutdown = this._runOnShutdown;
+
+    /**
+     * Remove timers created by GLib.timeout_add
+     * 
+     * @method clearTimers
+     */
+    clearTimers() {
+        if (this._onStartTimer) {
+            GLib.Source.remove(this._onStartTimer);
+            this._onStartTimer = null;
+        }
+
+        for (let id in this._mirroring) {
+            if (this._mirroring[id]['retryTimer']) {
+                GLib.Source.remove(this._mirroring[id]['retryTimer']);
+                this._mirroring[id]['retryTimer'] = null;
+            }
+        }
+    }
 });

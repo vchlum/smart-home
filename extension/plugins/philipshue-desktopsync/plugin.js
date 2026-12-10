@@ -137,7 +137,7 @@ export const Plugin =  GObject.registerClass({
     preparePlugin() {
         let signal;
 
-        this._timers = [];
+        this._streamsTimers = [];
         this._ip = this._pluginSettings[this.id]['ip'];
         this._userName = this._pluginSettings[this.id]['username'];
         this._clientKey = this._pluginSettings[this.id]['clientkey'];
@@ -654,6 +654,7 @@ export const Plugin =  GObject.registerClass({
     destroy() {
         Utils.logDebug(`Philips Hue desktop sync ${this.id} clearing.`);
 
+        this.clearTimers();
         this.disconnectBridgeSignals();
 
         if (this._screenGeometry) {
@@ -758,11 +759,11 @@ export const Plugin =  GObject.registerClass({
             });
 
             let timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-                this._timers = Utils.removeFromArray(this._timers, timerId);
+                this._streamsTimers = Utils.removeFromArray(this._streamsTimers, timerId);
                 this._bridge.enableStream(this._currentAreaId);
                 return GLib.SOURCE_REMOVE;
             });
-            this._timers.push(timerId);
+            this._streamsTimers.push(timerId);
         }
     }
 
@@ -1297,12 +1298,33 @@ export const Plugin =  GObject.registerClass({
      * @method clearTimers
      */
     clearTimers() {
-        for (let t of this._timers) {
+
+        if (this._snapshotTimer) {
+            GLib.Source.remove(this._snapshotTimer);
+            this._snapshotTimer = null;
+        }
+
+        if (this._mediaRetryTimer) {
+            GLib.Source.remove(this._mediaRetryTimer);
+            this._mediaRetryTimer = null;
+        }
+
+        if (this._restoreTimer) {
+            GLib.Source.remove(this._restoreTimer);
+            this._restoreTimer = null;
+        }
+
+        if (this._onStartTimer) {
+            GLib.Source.remove(this._onStartTimer);
+            this._onStartTimer = null;
+        }
+
+        for (let t of this._streamsTimers) {
             if (t) {
                 GLib.Source.remove(t);
             }
         }
 
-        this._timers = [];
+        this._streamsTimers = [];
     }
 });

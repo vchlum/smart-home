@@ -59,6 +59,7 @@ export const Plugin =  GObject.registerClass({
         this._showPowerConsupmtion = false;
         this._prepared = false;
         this._semaphore = new Semaphore.Semaphore(1);
+        this._probeTimers = [];
         super._init(id, pluginName, metadata, mainDir, settings, openPref);
     }
 
@@ -135,6 +136,7 @@ export const Plugin =  GObject.registerClass({
     }
 
     destroy() {
+        this.clearTimers();
         this.clearInstance();
         super.destroy();
     }
@@ -610,7 +612,7 @@ export const Plugin =  GObject.registerClass({
                     done = true;
                     if (probeTimer) {
                         GLib.Source.remove(probeTimer);
-                        this._timers = Utils.removeFromArray(this._timers, probeTimer);
+                        this._probeTimers = Utils.removeFromArray(this._probeTimers, probeTimer);
                         probeTimer = null;
                     }
                     probe.clear();
@@ -637,12 +639,12 @@ export const Plugin =  GObject.registerClass({
 
                 /* a dead IP does not always emit connection-problem */
                 probeTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 8, () => {
-                    this._timers = Utils.removeFromArray(this._timers, probeTimer);
+                    this._probeTimers = Utils.removeFromArray(this._probeTimers, probeTimer);
                     probeTimer = null;
                     finish();
                     return GLib.SOURCE_REMOVE;
                 });
-                this._timers.push(probeTimer);
+                this._probeTimers.push(probeTimer);
 
                 probe.getShelly();
             }
@@ -1013,5 +1015,20 @@ export const Plugin =  GObject.registerClass({
         for (let i of ids) {
             this.downSingle(i);
         }
+    }
+
+    /**
+     * Remove timers created by GLib.timeout_add
+     * 
+     * @method clearTimers
+     */
+    clearTimers() {
+        for (let t of this._probeTimers) {
+            if (t) {
+                GLib.Source.remove(t);
+            }
+        }
+
+        this._probeTimers = [];
     }
 });

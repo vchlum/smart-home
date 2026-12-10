@@ -184,10 +184,7 @@ export const Plugin =  GObject.registerClass({
 
         this.disconnectBridgeSignals();
 
-        if (this._onStartTimer) {
-            GLib.Source.remove(this._onStartTimer);
-            this._onStartTimer = null;
-        }
+        this.clearTimers();
 
         this._bridge.clear();
         this._bridge = null;
@@ -731,18 +728,17 @@ export const Plugin =  GObject.registerClass({
 
     onShutdown = this._runOnShutdown;
 
+
     /**
      * Remove timers created by GLib.timeout_add
      * 
      * @method clearTimers
      */
     clearTimers() {
-        for (let t of this._timers) {
-            if (t) {
-                GLib.Source.remove(t);
-            }
+        if (this._onStartTimer) {
+            GLib.Source.remove(this._onStartTimer);
+            this._onStartTimer = null;
         }
-
-        this._timers = [];
     }
+
 });

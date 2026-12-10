@@ -150,7 +150,8 @@ export const PreferencesMain = GObject.registerClass({
         this._settingsLoaded = {};
         this._rows = {};
         this._pages = {};
-        this._intensityNanoleafTimer = undefined;
+        this._intensityNanoleafTimer = null;
+        this._googlecastAddTimer = null;
 
         /* cancel functions of running discoveries and Google Cast connection checks */
         this._jobs = new Set();
@@ -161,9 +162,14 @@ export const PreferencesMain = GObject.registerClass({
             }
             this._jobs.clear();
 
-            if (this._intensityNanoleafTimer !== undefined) {
+            if (this._intensityNanoleafTimer) {
                 GLib.Source.remove(this._intensityNanoleafTimer);
-                this._intensityNanoleafTimer = undefined;
+                this._intensityNanoleafTimer = null;
+            }
+
+            if (this._googlecastAddTimer) {
+                GLib.Source.remove(this._googlecastAddTimer);
+                this._googlecastAddTimer = null;
             }
         });
     }
@@ -261,7 +267,7 @@ export const PreferencesMain = GObject.registerClass({
         this._hideUnavailableNanoleaf.active = nanoleafhideUnavailable;
         this._comboIndicatorPositionNanoleaf.selected = nanoleafIndicatorPosition;
         this._comboDarkFadeNanoleaf.selected = Math.max(0, HueModel.DARK_FADE_MODES.indexOf(nanoleafDarkFade));
-        if (this._intensityNanoleafTimer === undefined) {
+        if (this._intensityNanoleafTimer === null) {
             /* don't overwrite the slider while a drag is waiting to be saved */
             this._scaleIntensityNanoleaf.set_value(
                 NanoleafModel.intensityFromSetting(nanoleafSettings['_general_']?.['intensity'])
@@ -426,11 +432,11 @@ export const PreferencesMain = GObject.registerClass({
         const value = object.get_value();
 
         /* save once the slider rests, not on every step of a drag */
-        if (this._intensityNanoleafTimer !== undefined) {
+        if (this._intensityNanoleafTimer) {
             GLib.Source.remove(this._intensityNanoleafTimer);
         }
         this._intensityNanoleafTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
-            this._intensityNanoleafTimer = undefined;
+            this._intensityNanoleafTimer = null;
 
             /* setting the slider from the stored value (or the default) is no change */
             const stored = this._settings.get_value(Utils.SETTINGS_NANOLEAF).deep_unpack();
@@ -1584,7 +1590,6 @@ export const PreferencesMain = GObject.registerClass({
         let id = info ? info['id'] : GoogleCastV2.fallbackId(ip, port);
         let device = new GoogleCastApi.CastDevice({id: id, ip: ip, port: port});
         let done = false;
-        let timer = null;
         let signals = [];
 
         /* stops the check: the timer and the connection must not outlive the page */
@@ -1592,9 +1597,9 @@ export const PreferencesMain = GObject.registerClass({
             done = true;
             this._jobs.delete(cancel);
 
-            if (timer) {
-                GLib.Source.remove(timer);
-                timer = null;
+            if (this._googlecastAddTimer) {
+                GLib.Source.remove(this._googlecastAddTimer);
+                this._googlecastAddTimer = null;
             }
 
             signals.forEach(signal => device.disconnect(signal));
@@ -1635,8 +1640,8 @@ export const PreferencesMain = GObject.registerClass({
         signals.push(device.connect('connection-problem', () => finish(false)));
         this._jobs.add(cancel);
 
-        timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Utils.GOOGLECAST_DEFAULT_TIMEOUT * 2, () => {
-            timer = null;
+        this._googlecastAddTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Utils.GOOGLECAST_DEFAULT_TIMEOUT * 2, () => {
+            this._googlecastAddTimer = null;
             finish(false);
             return GLib.SOURCE_REMOVE;
         });
