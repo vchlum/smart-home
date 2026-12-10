@@ -97,6 +97,9 @@ export const SmartHomeUiType = {
     PROGRESS: 13
 };
 
+/* images are bundled in media.gresource, registered by extension.js */
+const MEDIA_RESOURCE_URI = 'resource:///org/gnome/Shell/Extensions/smart-home';
+
 /* how often the progress of playing media moves on while the menu is open */
 const PROGRESS_INTERVAL = 1; /* seconds */
 /* a slider just moved by the user is not set by the device status for this time */
@@ -187,9 +190,9 @@ export const SmartHomePanelMenu = GObject.registerClass({
         this.mainDir = mainDir.get_path();
         this._settings = settings;
         this.openPref = openPref;
-        this.mediaDir = `${this.mainDir}/media`;
+        this.mediaRes = `${MEDIA_RESOURCE_URI}/media`;
         this.pluginDir = `${this.mainDir}/plugins/${this.pluginName}`;
-        this.pluginMediaDir = `${this.mainDir}/plugins/${this.pluginName}/media`;
+        this.pluginmediaRes = `${MEDIA_RESOURCE_URI}/plugins/${this.pluginName}/media`;
         this._indicatorPositionBackUp = -1;
         this._hideUnavailable = Utils.ALL_DEFAULT_HIDE_UNAVAILABLE;
         this._indicatorPosition = SmartHomeMenuPosition.RIGHT;
@@ -247,7 +250,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
 
         this._panelIcon = new St.Icon({
-            gicon : Gio.icon_new_for_string(`${this.pluginMediaDir}/main-symbolic.svg`),
+            gicon : Gio.icon_new_for_string(`${this.pluginmediaRes}/main-symbolic.svg`),
             style_class : 'system-status-icon',
         });
 
@@ -1007,7 +1010,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         const resolvedIconPack = this._resolveIconPack();
 
         if (resolvedIconPack !== SmartHomeIconPack.NONE) {
-            icon = this._getIconByPath(this.mainDir + '/media/HueIcons/settingsSoftwareUpdate.svg');
+            icon = this._getIconByPath(this.mediaRes + '/HueIcons/settingsSoftwareUpdate.svg');
 
             if (icon !== null){
                 item.insert_child_at_index(icon, 1);
@@ -1028,7 +1031,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         );
 
         if (resolvedIconPack !== SmartHomeIconPack.NONE) {
-            icon = this._getIconByPath(this.mainDir + '/media/HueIcons/tabbarSettings.svg');
+            icon = this._getIconByPath(this.mediaRes + '/HueIcons/tabbarSettings.svg');
 
             if (icon !== null) {
                 item.insert_child_at_index(icon, 1);
@@ -1657,11 +1660,11 @@ export const SmartHomePanelMenu = GObject.registerClass({
             case SmartHomeItemType.GROUP:
 
                 if (id !== '_all_' && this.data['groups'][id]['icon']) {
-                    iconPath = `${this.mediaDir}/${this.data['groups'][id]['icon']}`;
+                    iconPath = `${this.mediaRes}/${this.data['groups'][id]['icon']}`;
                 } else if (id === '_all_' && this.data['config']?.['_all_']?.['icon']) {
-                    iconPath = `${this.mediaDir}/${this.data['config']['_all_']['icon']}`;
+                    iconPath = `${this.mediaRes}/${this.data['config']['_all_']['icon']}`;
                 } else {
-                    iconPath = `${this.mediaDir}/HueIcons/bulbGroup.svg`;
+                    iconPath = `${this.mediaRes}/HueIcons/bulbGroup.svg`;
                 }
 
                 icon = this._getIconByPath(iconPath);
@@ -1670,9 +1673,9 @@ export const SmartHomePanelMenu = GObject.registerClass({
             case SmartHomeItemType.SINGLE:
 
                 if (ids[0] && this.data['devices'][ids[0]]['icon']) {
-                    iconPath = `${this.mediaDir}/${this.data['devices'][id]['icon']}`;
+                    iconPath = `${this.mediaRes}/${this.data['devices'][id]['icon']}`;
                 } else {
-                    iconPath = `${this.mediaDir}/HueIcons/bulbsSultan.svg`;
+                    iconPath = `${this.mediaRes}/HueIcons/bulbsSultan.svg`;
                 }
 
                 icon = this._getIconByPath(iconPath);
@@ -1682,9 +1685,9 @@ export const SmartHomePanelMenu = GObject.registerClass({
             case SmartHomeItemType.DEVICE:
 
                 if (this.data['devices'][id]['icon']) {
-                    iconPath = `${this.mediaDir}/${this.data['devices'][id]['icon']}`;
+                    iconPath = `${this.mediaRes}/${this.data['devices'][id]['icon']}`;
                 } else {
-                    iconPath = `${this.mediaDir}/HueIcons/bulbsSultan.svg`;
+                    iconPath = `${this.mediaRes}/HueIcons/bulbsSultan.svg`;
                 }
 
                 icon = this._getIconByPath(iconPath);
@@ -1928,14 +1931,14 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         switch (itemType) {
             case SmartHomeItemType.GROUP:
-                iconPath = `${this.mediaDir}/${this.data['groups'][id]['icon']}`;
+                iconPath = `${this.mediaRes}/${this.data['groups'][id]['icon']}`;
                 break;
 
             case SmartHomeItemType.SINGLE:
             case SmartHomeItemType.DEVICE:
             case SmartHomeItemType.CONTROL:
             case SmartHomeItemType.SCENE:
-                iconPath = `${this.mediaDir}/${this.data['devices'][id]['icon']}`;
+                iconPath = `${this.mediaRes}/${this.data['devices'][id]['icon']}`;
                 break;
 
             default:
@@ -2199,7 +2202,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let button = new St.Button({reactive: true, can_focus: true});
         button.set_x_align(Clutter.ActorAlign.END);
         button.set_x_expand(false);
-        iconPath = this.mainDir + `/media/execute.svg`;
+        iconPath = this.mediaRes + `/execute.svg`;
         icon = this._getIconByPath(iconPath);
 
         button.set_child(icon);
@@ -2309,9 +2312,9 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         if (addMiniIcon && [SmartHomeMenuLevel.GROUPITEMS, SmartHomeMenuLevel.GROUPITEMSSELECTED].includes(menuLevel)) {
             if (typeUi == SmartHomeUiType.BRIGHTNESS) {
-                icon = this._getIconByPath(`${this.mediaDir}/brightness-white.svg`);
+                icon = this._getIconByPath(`${this.mediaRes}/brightness-white.svg`);
             } else if (typeUi == SmartHomeUiType.POSITION) {
-                icon = this._getIconByPath(`${this.mediaDir}/blinds.svg`);
+                icon = this._getIconByPath(`${this.mediaRes}/blinds.svg`);
             }
         }
 
@@ -2430,11 +2433,11 @@ export const SmartHomePanelMenu = GObject.registerClass({
 
         switch (uiType) {
             case SmartHomeUiType.UP:
-                iconPath = this.mainDir + `/media/arrowup.svg`;
+                iconPath = this.mediaRes + `/arrowup.svg`;
                 text = '\u2191';
                 break;
             case SmartHomeUiType.DOWN:
-                iconPath = this.mainDir + `/media/arrowdown.svg`;
+                iconPath = this.mediaRes + `/arrowdown.svg`;
                 text = '\u2193';
                 break;
             default:
@@ -3066,7 +3069,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         let [hasColor, hasColorTemp] = this._checkColorOrColorTemp(controlIds);
         if (hasColor || hasColorTemp) {
             colorPickerBox = new ColorPicker.ColorPickerBox(
-                this.mainDir,
+                this.mediaRes,
                 {
                     useColorWheel: hasColor,
                     useWhiteBox: hasColorTemp,
@@ -3154,7 +3157,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         item.label.set_x_expand(true);
 
         if (iconPath) {
-            icon = this._getIconByPath(`${this.mediaDir}/${iconPath}`);
+            icon = this._getIconByPath(`${this.mediaRes}/${iconPath}`);
         }
 
         if (icon) {
@@ -3412,7 +3415,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
     _createUnselectButton(type) {
         let signal;
         let button = new St.Button({reactive: true, can_focus: true});
-        let content = this._getIconByPath(this.mainDir + '/media/HueIcons/uicontrolsLastState.svg');
+        let content = this._getIconByPath(this.mediaRes + '/HueIcons/uicontrolsLastState.svg');
         if (content) {
             content.set_y_align(Clutter.ActorAlign.CENTER);
             content.set_y_expand(true);
@@ -3741,7 +3744,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         );
         this._appendSignal(signal, subMenu.menu, SmartHomeMenuLevel.MENU);
 
-        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsColorScenes.svg`;
+        let iconPath = this.mediaRes + `/HueIcons/uicontrolsColorScenes.svg`;
         let icon = this._getIconByPath(iconPath);
         if (icon) {
             subMenu.insert_child_at_index(icon, 1);
@@ -3789,7 +3792,7 @@ export const SmartHomePanelMenu = GObject.registerClass({
         );
         this._appendSignal(signal, subMenu.menu, SmartHomeMenuLevel.MENU);
 
-        let iconPath = this.mainDir + `/media/HueIcons/uicontrolsScenes.svg`;
+        let iconPath = this.mediaRes + `/HueIcons/uicontrolsScenes.svg`;
         let icon = this._getIconByPath(iconPath);
 
         if (icon !== null) {

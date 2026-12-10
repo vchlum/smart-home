@@ -48,7 +48,7 @@ const GROUP_ICON = 'volume.svg';
  *
  * @method iconForModel
  * @param {String} model the 'md' TXT record, e.g. "Chromecast", "Google Nest Mini"
- * @return {String} icon path relative to the media directory
+ * @return {String} icon path relative to the media resources
  */
 export function iconForModel(model) {
     if (/group/i.test(model ?? '')) {

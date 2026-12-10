@@ -117,11 +117,11 @@ export const ColorPickerBox =  GObject.registerClass({
      * ColorPickerBox class initialization
      * 
      * @method _init
-     * @param {Object} path to extension directory
+     * @param {String} mediaRes URI
      * @param {Object} params  
      * @private
      */
-    _init(mainDir, params) {
+    _init(mediaRes, params) {
         params = Params.parse(params, {
             useColorWheel: true,
             useWhiteBox: true,
@@ -139,7 +139,7 @@ export const ColorPickerBox =  GObject.registerClass({
         this._useColorWheel = params.useColorWheel;
         this._useWhiteBox = params.useWhiteBox;
         this._showBrightness = params.showBrightness;
-        this._mainDir = mainDir;
+        this._mediaRes = mediaRes;
     }
 
     /**
@@ -175,7 +175,7 @@ export const ColorPickerBox =  GObject.registerClass({
         this._centerObject(mainbox);
 
         if (this._useColorWheel) {
-            let colorWheel =  new ColorSelectorButton(this._mainDir + '/media/color-wheel.svg');
+            let colorWheel =  new ColorSelectorButton(this._mediaRes + '/color-wheel.svg');
             signal = colorWheel.connect(
                 "button-press-event",
                 async () => {
@@ -198,7 +198,7 @@ export const ColorPickerBox =  GObject.registerClass({
 
         if (this._useWhiteBox) {
             let whiteBox =  new ColorSelectorButton(
-                this._mainDir + '/media/temperature-bar.svg',
+                this._mediaRes + '/temperature-bar.svg',
                 {
                     buttonWidth: 256,
                     buttonHeight: 32

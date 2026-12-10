@@ -33,6 +33,7 @@
  * THE SOFTWARE.
  */
 
+import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -89,6 +90,9 @@ export default class SmartHomeExtension extends Extension {
     }
 
     enable() {
+        this._mediaResource = Gio.Resource.load(`${this.path}/media.gresource`);
+        Gio.resources_register(this._mediaResource);
+
         this._settings = this.getSettings();
 
         this._smarthome = new SmartHome.SmartHome(
@@ -177,5 +181,8 @@ export default class SmartHomeExtension extends Extension {
         this._smarthome.destroy();
         this._smarthome = null;
         this._settings = null;
+
+        Gio.resources_unregister(this._mediaResource);
+        this._mediaResource = null;
     }
 }

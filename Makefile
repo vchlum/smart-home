@@ -11,7 +11,6 @@ FILES_PACKAGE = \
 		../LICENSE \
 		../CHANGELOG.md \
 		prefs \
-		media \
 		plugins \
 		crypto \
 		semaphore.js \
@@ -28,6 +27,7 @@ FILES_PACKAGE = \
 		utils.js \
 		queue.js \
 		preferences.gresource \
+		media.gresource \
 		$(NULL)
 
 FILES_BUILD = \
@@ -66,7 +66,8 @@ po:
 	done;
 gresource:
 	@cd "extension/resources"; \
-	glib-compile-resources --target=../preferences.gresource preferences.gresource.xml
+	glib-compile-resources --target=../preferences.gresource preferences.gresource.xml && \
+	glib-compile-resources --target=../media.gresource media.gresource.xml
 package: gresource
 	@mkdir -p $(BUILD_DIR)
 	@echo "Packing files..."

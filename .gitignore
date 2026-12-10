@@ -1,6 +1,7 @@
 smart-home@chlumskyvaclav.gmail.com.zip
 extension/schemas/gschemas.compiled
 extension/preferences.gresource
+extension/media.gresource
 build/
 
 node_modules/
