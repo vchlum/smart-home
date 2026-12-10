@@ -1,3 +1,6 @@
+## Version 35
+ * move all image files to gresources
+ * timeouts cleanup
 ## Version 34
  * Google Cast support: play/pause, previous/next track, volume, media progress (seek) and what is playing for Chromecast, Google TV, Nest speakers and speaker groups (local network, no dependency)
  * Philips Hue desktop sync: "Sync only while media plays" - the screen sync waits for sound or an MPRIS player, stops after the media ended, and puts the lights back to how they were (also when switched off by hand, on shutdown, or after a lost connection)
